@@ -54,13 +54,19 @@ Todas las rutas `/api/*` propagan o generan `X-Request-Id` vía `src/proxy.ts` (
 | `VALKEY_HOST` / `VALKEY_PORT` | `127.0.0.1` / `6379` | Sonda RESP y listado de claves |
 | `POSTGRES_HOST` / `POSTGRES_PORT` | `127.0.0.1` / `5432` | Sonda TCP y consulta `psql` a `memory.*` |
 | `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` | `db_resident_knowledge` / `admin` / *(vacío)* | Credenciales de lectura para `/api/memory` |
+| `PLAYWRIGHT_WS_ENDPOINT` | `ws://agent-browser:9222/playwright` *(en Docker)* | Endpoint WebSocket del sidecar opcional `agent-browser` (`profiles: ["screenshots"]`) para capturas reproducibles de manuales |
+| `OPENAI_API_KEY` / `ROS_LLM_BASE_URL` / `OLLAMA_HOST` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` | *(vacío)* | Proveedores LLM opcionales para el modo `execute` del borrador asistido por IA (`/api/skills/ai-draft`) |
 
 ## Arranque
 
 Con Docker Compose desde la raíz de `resident-agent-os`:
 
 ```bash
+# Modo estándar (ligero, sin navegador Chromium)
 docker compose up -d --build agent-cache agent-db resident-ui
+
+# Opcional: habilitar sidecar Playwright/Chromium para capturas reproducibles en /studio
+docker compose --profile screenshots up -d --build agent-browser
 ```
 
 En local (sin Docker):

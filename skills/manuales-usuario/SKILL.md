@@ -52,8 +52,11 @@ Ver `references/capturas.md`. Con la extensión Claude in Chrome (herramientas `
 
 ### Fase 4 · Capturas (compuerta 2)
 ```bash
-node scripts/capturar.js --guion <trabajo>/guion_capturas.json --login   # una vez por ambiente; la persona inicia sesión
+node scripts/capturar.js --guion <trabajo>/guion_capturas.json --login   # una vez por ambiente; la persona inicia sesión (en host local)
 node scripts/capturar.js --guion <trabajo>/guion_capturas.json           # genera capturas/; --solo <id> para repetir una escena
+# En Docker / resident-ui con el sidecar opcional (`docker compose --profile screenshots up -d agent-browser`):
+PLAYWRIGHT_WS_ENDPOINT=ws://agent-browser:9222/playwright \
+  node scripts/capturar.js --guion <trabajo>/guion_capturas.json --url http://host.docker.internal:4200 --out capturas/ --sin-sesion
 ```
 **Con la extensión Claude in Chrome** (ambientes sin sesión automatizable, o si es lo que ya funciona): `"modo": "extension"` en el guion y `scripts/tools/captura_ext.js estado|registrar` (ver `references/capturas.md`). Mismo guion, mismos nombres; las imágenes son JPEG y sin resaltado.
 Si una escena falla, corrige su selector (mira `_fallo_<id>.png`) y repite con `--solo`. Prefiere `mocks` con datos ficticios.

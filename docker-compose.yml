@@ -71,7 +71,30 @@ services:
       - ANTHROPIC_MODEL=${ANTHROPIC_MODEL:-}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - GEMINI_MODEL=${GEMINI_MODEL:-}
+      - PLAYWRIGHT_WS_ENDPOINT=${PLAYWRIGHT_WS_ENDPOINT:-ws://agent-browser:9222/playwright}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       - agent-cache
       - agent-db
     restart: unless-stopped
+
+  # Sidecar opcional para capturas reproducibles de manuales (manuales-usuario/scripts/capturar.js).
+  # Mantiene resident-ui ligero por defecto; actívalo solo cuando necesites capturas desde /studio:
+  #   docker compose --profile screenshots up -d --build agent-browser
+  agent-browser:
+    build:
+      context: ./resident-ui
+      dockerfile: Dockerfile.browser
+    container_name: resident-agent-browser
+    profiles:
+      - screenshots
+    init: true
+    shm_size: 1gb
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 2G

@@ -1,8 +1,83 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import { createRequire } from "node:module";
+import net from "node:net";
 import path from "node:path";
+
+export interface BrowserSidecarStatus {
+  configured: boolean;
+  endpoint: string;
+  connected: boolean;
+  latency_ms: number | null;
+  error: string | null;
+  start_command: string;
+}
+
+export async function probeBrowserSidecar(overrideEndpoint?: string): Promise<BrowserSidecarStatus> {
+  const endpoint = (overrideEndpoint ?? process.env.PLAYWRIGHT_WS_ENDPOINT ?? "").trim();
+  const startCommand = "docker compose --profile screenshots up -d --build agent-browser";
+  if (!endpoint) {
+    return {
+      configured: false,
+      endpoint: "",
+      connected: false,
+      latency_ms: null,
+      error: "PLAYWRIGHT_WS_ENDPOINT no está configurado.",
+      start_command: startCommand,
+    };
+  }
+  let host: string;
+  let port: number;
+  try {
+    const parsed = new URL(endpoint);
+    if (parsed.protocol !== "ws:" && parsed.protocol !== "wss:") {
+      return {
+        configured: true,
+        endpoint,
+        connected: false,
+        latency_ms: null,
+        error: `Protocolo no soportado en PLAYWRIGHT_WS_ENDPOINT: ${parsed.protocol}`,
+        start_command: startCommand,
+      };
+    }
+    host = parsed.hostname;
+    port = Number(parsed.port || (parsed.protocol === "wss:" ? 443 : 80));
+  } catch (err) {
+    console.error("[skillActions] Invalid PLAYWRIGHT_WS_ENDPOINT:", err);
+    return {
+      configured: true,
+      endpoint,
+      connected: false,
+      latency_ms: null,
+      error: "PLAYWRIGHT_WS_ENDPOINT no es una URL ws:// válida.",
+      start_command: startCommand,
+    };
+  }
+
+  const t0 = Date.now();
+  return await new Promise<BrowserSidecarStatus>((resolve) => {
+    const sock = net.createConnection({ host, port });
+    let settled = false;
+    const finish = (connected: boolean, error: string | null) => {
+      if (settled) return;
+      settled = true;
+      sock.destroy();
+      resolve({
+        configured: true,
+        endpoint,
+        connected,
+        latency_ms: connected ? Date.now() - t0 : null,
+        error,
+        start_command: startCommand,
+      });
+    };
+    sock.setTimeout(900);
+    sock.once("connect", () => finish(true, null));
+    sock.once("timeout", () => finish(false, "Sidecar agent-browser apagado o sin respuesta (timeout)"));
+    sock.once("error", (err) => finish(false, err.message));
+  });
+}
 
 export type SkillActionCategory = "methodology" | "manuals" | "theming" | "security" | "operations";
 export type SkillActionKind =
@@ -678,6 +753,7 @@ export function getSkillArtifactContract(
   manifest_yaml?: string | null;
   example_json?: unknown;
   example_rules_md?: string | null;
+  example_guion_json?: unknown;
   brand_json?: unknown;
 } {
   if (!/^[a-z0-9-]+$/i.test(skillName)) return { ok: false, error: "Nombre de skill inválido" };
@@ -775,6 +851,7 @@ export function getSkillArtifactContract(
     let manifestYaml: string | null = null;
     let exampleJson: unknown = null;
     let exampleRulesMd: string | null = null;
+    let exampleGuionJson: unknown = null;
 
     if (manifest.schemas_dir) {
       const sp = path.join(skillDir, manifest.schemas_dir, `${code}.schema.json`);
@@ -800,6 +877,10 @@ export function getSkillArtifactContract(
           if (fs.existsSync(rulesPath)) {
             exampleRulesMd = fs.readFileSync(rulesPath, "utf-8");
           }
+          const guionPath = path.join(exRoot, firstSub.name, "guion_capturas.json");
+          if (fs.existsSync(guionPath)) {
+            exampleGuionJson = JSON.parse(fs.readFileSync(guionPath, "utf-8"));
+          }
         }
       }
     }
@@ -812,6 +893,7 @@ export function getSkillArtifactContract(
       manifest_yaml: manifestYaml,
       example_json: exampleJson,
       example_rules_md: exampleRulesMd,
+      example_guion_json: exampleGuionJson,
     };
   }
 
@@ -1109,6 +1191,174 @@ function spawnScript(
   });
 }
 
+function spawnScriptAsync(
+  runtime: "node_esm" | "node_cjs" | "python",
+  scriptAbs: string,
+  args: string[],
+  options: { cwd?: string; skillDir?: string; workspaceRoot: string; stdin?: string; timeoutMs?: number }
+): Promise<{ status: number | null; stdout: string; stderr: string; error?: Error }> {
+  const nodePath = buildNodePath(options.skillDir);
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    NODE_PATH: nodePath,
+    PYTHONPATH: options.workspaceRoot,
+  };
+
+  let bin = process.execPath;
+  let fullArgs: string[] = [];
+  if (runtime === "python") {
+    bin = "python3";
+    fullArgs = [scriptAbs, ...args];
+  } else {
+    if (runtime === "node_esm") {
+      const loader = getEsmLoaderPath();
+      if (loader) fullArgs.push("--import", loader);
+    }
+    fullArgs.push(scriptAbs, ...args);
+  }
+
+  return new Promise((resolve) => {
+    const child = spawn(bin, fullArgs, {
+      cwd: options.cwd || options.workspaceRoot,
+      env,
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    let settled = false;
+    const finish = (res: { status: number | null; stdout: string; stderr: string; error?: Error }) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(res);
+    };
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      finish({ status: 1, stdout, stderr, error: new Error(`Tiempo agotado (${options.timeoutMs ?? 90_000}ms)`) });
+    }, options.timeoutMs ?? 90_000);
+
+    child.stdout?.on("data", (chunk) => {
+      stdout += String(chunk);
+    });
+    child.stderr?.on("data", (chunk) => {
+      stderr += String(chunk);
+    });
+    child.on("error", (err) => finish({ status: 1, stdout, stderr, error: err }));
+    child.on("close", (code) => finish({ status: code, stdout, stderr }));
+    if (options.stdin !== undefined) {
+      child.stdin?.write(options.stdin);
+    }
+    child.stdin?.end();
+  });
+}
+
+export async function runSkillOrOpActionAsync(
+  workspaceRoot: string,
+  agentDir: string,
+  dataDir: string,
+  req: RunSkillActionRequest
+): Promise<SkillRunRecord> {
+  if (req.kind !== "skill" || req.action_id !== "capture_screenshots") {
+    return runSkillOrOpAction(workspaceRoot, agentDir, dataDir, req);
+  }
+
+  const started = Date.now();
+  const params = req.params && typeof req.params === "object" ? req.params : {};
+  const runId = makeRunId(req.skill || req.action_id || "capture");
+  const runDir = path.join(dataDir, "generated", runId);
+  const skillName = String(req.skill || "").trim();
+  const skillDir = /^[a-z0-9-]+$/i.test(skillName) ? resolveSkillDir(workspaceRoot, skillName) : null;
+  if (!skillDir) {
+    return buildErrorRecord(runId, "skill", skillName, req.action_id, req.action_id, `Skill ${skillName} no disponible.`);
+  }
+  const manifest = JSON.parse(fs.readFileSync(path.join(skillDir, "ui-action.json"), "utf-8")) as UiActionManifest;
+  const actionSpec = (manifest.actions || []).find((a) => a.id === "capture_screenshots");
+  if (!actionSpec) {
+    return buildErrorRecord(runId, "skill", skillName, req.action_id, req.action_id, "Acción capture_screenshots no declarada.");
+  }
+  const depState = checkPrerequisites(actionSpec.requires || [], skillDir);
+  if (!depState.ready) {
+    return buildErrorRecord(
+      runId,
+      "skill",
+      skillName,
+      actionSpec.id,
+      actionSpec.label,
+      `Faltan dependencias (${depState.missing.join(", ")}). ${depState.install_hint || ""}`
+    );
+  }
+  const scriptAbs = path.resolve(skillDir, actionSpec.script);
+  const relScript = path.relative(skillDir, scriptAbs);
+  if (!relScript || relScript.startsWith("..") || path.isAbsolute(relScript) || !fs.existsSync(scriptAbs)) {
+    return buildErrorRecord(runId, "skill", skillName, actionSpec.id, actionSpec.label, "Script no autorizado o inexistente.");
+  }
+
+  const scriptJson = typeof params.guion_json === "string" ? params.guion_json : JSON.stringify(params.guion || {});
+  const baseUrl = typeof params.base_url === "string" ? params.base_url.trim() : "";
+  const sinSesion = params.sin_sesion === true;
+  let parsedGuion: Record<string, unknown>;
+  try {
+    parsedGuion = JSON.parse(scriptJson) as Record<string, unknown>;
+  } catch (err) {
+    console.error("[skillActions] Invalid guion_capturas.json:", err);
+    return buildErrorRecord(runId, "skill", skillName, actionSpec.id, actionSpec.label, "guion_capturas.json no es un JSON válido.");
+  }
+  const effectiveUrl = baseUrl || String(parsedGuion.base_url || "").trim();
+  if (!effectiveUrl || !/^https?:\/\//i.test(effectiveUrl)) {
+    return buildErrorRecord(
+      runId,
+      "skill",
+      skillName,
+      actionSpec.id,
+      actionSpec.label,
+      "Se requiere una URL base válida con esquema http:// o https://."
+    );
+  }
+
+  fs.mkdirSync(runDir, { recursive: true });
+  const guionPath = path.join(runDir, "_input_guion_capturas.json");
+  fs.writeFileSync(guionPath, JSON.stringify(parsedGuion, null, 2), "utf-8");
+  const shotsOut = path.join(runDir, "capturas");
+  fs.mkdirSync(shotsOut, { recursive: true });
+  const args = ["--guion", guionPath, "--url", effectiveUrl, "--out", shotsOut];
+  if (sinSesion) args.push("--sin-sesion");
+  const commandPreview = `node ${actionSpec.script} --guion guion_capturas.json --url ${effectiveUrl} --out capturas/${sinSesion ? " --sin-sesion" : ""}`;
+
+  const res = await spawnScriptAsync(actionSpec.runtime, scriptAbs, args, {
+    cwd: skillDir,
+    skillDir,
+    workspaceRoot,
+    timeoutMs: 90_000,
+  });
+
+  const durationMs = Date.now() - started;
+  const exitCode = typeof res.status === "number" ? res.status : 1;
+  const stdout = (res.stdout || "").trim();
+  const stderr = (res.stderr || "").trim();
+  const ok = !res.error && exitCode === 0;
+  const files = collectGeneratedFiles(runDir, runId);
+
+  const record: SkillRunRecord = {
+    run_id: runId,
+    created_at: new Date().toISOString(),
+    kind: "skill",
+    skill: skillName,
+    action_id: actionSpec.id,
+    label: actionSpec.label,
+    ok,
+    exit_code: exitCode,
+    duration_ms: durationMs,
+    command_preview: commandPreview,
+    stdout,
+    stderr,
+    error: res.error ? res.error.message : ok ? null : stderr || stdout || `El proceso finalizó con código ${exitCode}`,
+    files,
+  };
+  persistRunRecord(runDir, record);
+  recordSkillTelemetry(agentDir, record);
+  return record;
+}
+
 function buildErrorRecord(
   runId: string,
   kind: "skill" | "operation",
@@ -1373,17 +1623,37 @@ export function runSkillOrOpAction(
     }
 
     case "capture_screenshots": {
-      const scriptJson = typeof params.guion_json === "string" ? params.guion_json : "";
+      const scriptJson = typeof params.guion_json === "string" ? params.guion_json : JSON.stringify(params.guion || {});
       const baseUrl = typeof params.base_url === "string" ? params.base_url.trim() : "";
-      if (!scriptJson.trim() || !baseUrl) {
-        return buildErrorRecord(runId, "skill", skillName, actionSpec.id, actionSpec.label, "Se requiere guion_capturas.json y una URL base.");
+      const sinSesion = params.sin_sesion === true;
+      if (!scriptJson.trim()) {
+        return buildErrorRecord(runId, "skill", skillName, actionSpec.id, actionSpec.label, "Se requiere guion_capturas.json.");
+      }
+      let parsedGuion: Record<string, unknown>;
+      try {
+        parsedGuion = JSON.parse(scriptJson) as Record<string, unknown>;
+      } catch (err) {
+        console.error("[skillActions] Invalid guion_capturas.json:", err);
+        return buildErrorRecord(runId, "skill", skillName, actionSpec.id, actionSpec.label, "guion_capturas.json no es un JSON válido.");
+      }
+      const effectiveUrl = baseUrl || String(parsedGuion.base_url || "").trim();
+      if (!effectiveUrl || !/^https?:\/\//i.test(effectiveUrl)) {
+        return buildErrorRecord(
+          runId,
+          "skill",
+          skillName,
+          actionSpec.id,
+          actionSpec.label,
+          "Se requiere una URL base válida con esquema http:// o https://."
+        );
       }
       const guionPath = path.join(runDir, "_input_guion_capturas.json");
-      fs.writeFileSync(guionPath, scriptJson, "utf-8");
+      fs.writeFileSync(guionPath, JSON.stringify(parsedGuion, null, 2), "utf-8");
       const shotsOut = path.join(runDir, "capturas");
       fs.mkdirSync(shotsOut, { recursive: true });
-      args = ["--guion", guionPath, "--url", baseUrl, "--out", shotsOut];
-      commandPreview = `node ${actionSpec.script} --guion guion_capturas.json --url ${baseUrl} --out capturas/`;
+      args = ["--guion", guionPath, "--url", effectiveUrl, "--out", shotsOut];
+      if (sinSesion) args.push("--sin-sesion");
+      commandPreview = `node ${actionSpec.script} --guion guion_capturas.json --url ${effectiveUrl} --out capturas/${sinSesion ? " --sin-sesion" : ""}`;
       break;
     }
 

@@ -24,7 +24,12 @@ Además, el framework debe permanecer **100% genérico**: ninguna capa organizac
    - Nueva pestaña `/studio` (**Acciones y Generadores**) con 6 sub-vistas: Metodología, Manuales, Temas WCAG, Seguridad y Excel, Operación y Artefactos Generados.
    - En `/capabilities`, las skills con `ui-action.json` enlazan directamente a `/studio`, y las skills guiadas por IA permiten armar un encargo estructurado desde su tarjeta.
    - En `/debug`, botones rápidos para comprobar deriva SSOT (`sync_hosts --check`) y evaluar umbrales (`check_thresholds`).
+5. **Sidecar opcional de capturas Playwright (`profiles: ["screenshots"]`, `resident-ui/Dockerfile.browser`):**
+   - `resident-ui` NO incluye Chromium en su imagen base (se mantiene sobre `node:26-alpine` ligero y con menor superficie de ataque), incorporando únicamente el cliente ligero `playwright-core` (~2 MB, sin descargar navegadores).
+   - Quien necesite tomar capturas reproducibles desde `/studio` (Paso 4 de Manuales) levanta el servicio opcional `agent-browser` (`mcr.microsoft.com/playwright:v1.65.1-noble`, usuario no-root `pwuser`, `shm_size: 1gb`) con `docker compose --profile screenshots up -d --build agent-browser`.
+   - `capturar.js` soporta `PLAYWRIGHT_WS_ENDPOINT` (`--ws`), `--url`, `--out` y `--sin-sesion` para conectarse vía `chromium.connect(...)` sin perder compatibilidad con ejecución local en host (necesaria para `--login` interactivo).
 
 ## Consecuencias
-- El contenedor `resident-ui` incorpora `docx`, `ajv`, `js-yaml` (npm) y `py3-openpyxl`, `py3-xlsxwriter` (Alpine) para habilitar de serie todos los generadores de documentos y hojas de cálculo sin ampliar la imagen con navegadores pesados.
+- El contenedor `resident-ui` incorpora `docx`, `ajv`, `js-yaml`, `playwright-core` (npm) y `py3-openpyxl`, `py3-xlsxwriter` (Alpine) para habilitar de serie todos los generadores de documentos y hojas de cálculo sin engordar la imagen base con navegadores pesados.
+- El panel `/studio` sondea la disponibilidad real del sidecar (`probeBrowserSidecar()`) y muestra `SIDECAR ACTIVO` o `SIDECAR APAGADO (opcional)` con el comando exacto de arranque.
 - La separación estricta «IA redacta datos → humano revisa → script determinista genera el entregable oficial» se preserva íntegra también en la interfaz gráfica.

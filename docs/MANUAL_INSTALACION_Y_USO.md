@@ -124,6 +124,12 @@ docker compose up -d --build agent-cache agent-db resident-ui
 
 Abre en tu navegador: **`http://localhost:3000`**
 
+> **Opcional — Sidecar de capturas reproducibles (`/studio` → Manuales):** `resident-ui` se mantiene ligero sin Chromium integrado. Si deseas ejecutar capturas automáticas de manuales (`capturar.js`) directamente desde el botón de `/studio`, activa el perfil opcional de Playwright:
+> ```bash
+> docker compose --profile screenshots up -d --build agent-browser
+> ```
+> El panel detecta automáticamente el sidecar (`ws://agent-browser:9222/playwright`) y cambia su estado a `SIDECAR ACTIVO`. Para aplicaciones que requieran login interactivo (OIDC/MFA), corre `--login` una vez en tu máquina host para generar `sesion.local.json`.
+
 ### Opción 2 — Solo el frontend en local (sin Docker, apuntando directo a tu proyecto)
 
 ```bash
@@ -158,7 +164,8 @@ Abre en tu navegador: **`http://localhost:3000`**
 | `/fleet` | Estado multi-repositorio (deriva del framework, verificadores, dependencias y telemetría) generado con `ros fleet --roots /ruta/a/repos --out data/fleet-status.json`. |
 | `/gates` | Compuertas y verificadores (`verifiers/run.py`), ejecución controlada bajo demanda, rutas públicas justificadas (`.agent/public-routes.txt`), compuertas de etapa (`.agent/gates/*.yml`) y salud de dependencias (`.agent/versions-policy.json` + `data/outdated-dependencies.json`). |
 | `/audit` | Auditoría Local de Estándares («Micro-Centinela»): indica qué módulo, archivo y línea incumple Seguridad, Desarrollo/BD, Accesibilidad WCAG, Documentación y Manuales, CMMI v3.0, ISO 27001 y Estándares ORG (si el kit está instalado), con guía de remediación y prompt copiable. |
-| `/capabilities` | Catálogo buscable de skills (`SKILL.md`), comandos slash (`commands/*.md`) y reglas activadas por ruta (`.agent/path-rules.json`). |
+| `/studio` | **Acciones y Generadores de Skills:** descubrimiento vía `ui-action.json` para generar entregables de metodología (`.docx`), manuales de usuario (`.docx` + hoja PQA + capturas reproducibles vía sidecar opcional `agent-browser`), temas con validación WCAG AA, auditorías Excel (`.xlsx`), 8 operaciones del framework y borrador híbrido asistido por IA. |
+| `/capabilities` | Catálogo buscable de skills (`SKILL.md`), comandos slash (`commands/*.md`) y reglas activadas por ruta (`.agent/path-rules.json`), con acceso directo a `/studio` en skills ejecutables y generador de encargos IA en skills consultivas. |
 | `/editor` | Explorador de solo lectura con Monaco Editor 100% local (`/vs`) para `.agent/`, `rules/`, `changes/` y `DECISIONS/`. |
 | `/specs` | Lectura y guardado atómico de `.agent/SPECS.md`, trazabilidad con `docs/specs/*/spec.md` y registro de decisiones técnicas (`.agent/decisions.json` + ADRs en `DECISIONS/`). |
 | `/memory` | Claves reales de Valkey (`SCAN`) y recuerdos/resúmenes en PostgreSQL filtrables por `project_id` global. |

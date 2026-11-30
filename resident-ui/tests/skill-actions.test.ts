@@ -13,6 +13,7 @@ import {
 import {
   discoverSkillActions,
   getSkillArtifactContract,
+  probeBrowserSidecar,
   readGeneratedArtifact,
   resolveSafeInputPath,
   runSkillOrOpAction,
@@ -89,8 +90,42 @@ test("security: blocks path traversal and sensitive files on input and artifact 
     const badSeg = readGeneratedArtifact(env.dataDir, "valid_run_1234", ["..", "secret.txt"]);
     assert.equal(badSeg.ok, false);
     if (!badSeg.ok) assert.equal(badSeg.status, 400);
+
+    // capture_screenshots rejects non-http(s) schemes (SSRF/file:// guard)
+    const badUrlRun = runSkillOrOpAction(REAL_WORKSPACE, env.agentDir, env.dataDir, {
+      kind: "skill",
+      skill: "manuales-usuario",
+      action_id: "capture_screenshots",
+      params: { guion_json: JSON.stringify({ escenas: [] }), base_url: "file:///etc/passwd" },
+    });
+    assert.equal(badUrlRun.ok, false);
   } finally {
     env.cleanup();
+  }
+});
+
+test("browser sidecar probe: reports unconfigured, unreachable, and live TCP endpoint honestly", async () => {
+  const uncfg = await probeBrowserSidecar("");
+  assert.equal(uncfg.configured, false);
+  assert.equal(uncfg.connected, false);
+
+  const badProto = await probeBrowserSidecar("http://127.0.0.1:9222/playwright");
+  assert.equal(badProto.connected, false);
+
+  const server = http.createServer((_req, res) => {
+    res.writeHead(200);
+    res.end("ok");
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+  const addr = server.address();
+  assert.ok(addr && typeof addr === "object");
+  try {
+    const live = await probeBrowserSidecar(`ws://127.0.0.1:${addr.port}/playwright`);
+    assert.equal(live.configured, true);
+    assert.equal(live.connected, true);
+    assert.ok(live.latency_ms !== null);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
 
