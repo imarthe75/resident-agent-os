@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPaths } from "@/lib/agentData";
-import { runSkillOrOpAction, type RunSkillActionRequest } from "@/lib/skillActions";
+import { runSkillOrOpActionAsync, type RunSkillActionRequest } from "@/lib/skillActions";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +21,6 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const record = runSkillOrOpAction(workspaceRoot, agentDir, dataDir, body);
+  const record = await runSkillOrOpActionAsync(workspaceRoot, agentDir, dataDir, body);
   return NextResponse.json(record, { status: 200 });
 }

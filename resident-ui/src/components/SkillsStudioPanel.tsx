@@ -103,12 +103,22 @@ interface SkillRunRecord {
   parsed_json?: unknown;
 }
 
+interface BrowserSidecarStatus {
+  configured: boolean;
+  endpoint: string;
+  connected: boolean;
+  latency_ms: number | null;
+  error: string | null;
+  start_command: string;
+}
+
 interface ActionsPayload {
   skills_source: string | null;
   skills: DiscoveredSkillAction[];
   operations: OperationalActionItem[];
   workspace_data_files: Array<{ name: string; rel_path: string; ext: string; size_bytes: number }>;
   recent_runs: SkillRunRecord[];
+  browser_sidecar?: BrowserSidecarStatus;
 }
 
 interface LlmProviderStatus {
@@ -202,6 +212,9 @@ export default function SkillsStudioPanel() {
   const [evBack, setEvBack] = useState<string>("");
   const [evBackExt, setEvBackExt] = useState<"java" | "py" | "ts">("ts");
   const [evBackRoot, setEvBackRoot] = useState<string>("resident-ui/src");
+  const [captureBaseUrl, setCaptureBaseUrl] = useState<string>("http://host.docker.internal:4200");
+  const [captureGuionJson, setCaptureGuionJson] = useState<string>("");
+  const [captureSinSesion, setCaptureSinSesion] = useState<boolean>(true);
 
   // Theme studio state
   const [themeObj, setThemeObj] = useState(DEFAULT_THEME);
@@ -371,6 +384,9 @@ export default function SkillsStudioPanel() {
         }
         if (data.example_rules_md) {
           setManualRulesMd(data.example_rules_md);
+        }
+        if (data.example_guion_json) {
+          setCaptureGuionJson(JSON.stringify(data.example_guion_json, null, 2));
         }
       } else if (data.kind === "theme_tokens" && data.example_json) {
         setThemeObj({
@@ -1100,6 +1116,100 @@ export default function SkillsStudioPanel() {
                           </button>
                         </div>
                       </div>
+                    </div>
+
+                    {/* Paso 4: Capturas reproducibles con sidecar Playwright opcional */}
+                    <div className="p-4 rounded-lg bg-zinc-950 border border-zinc-800 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-xs font-mono font-bold text-purple-300">
+                            Paso 4 · Capturas reproducibles (capturar.js · Sidecar opcional agent-browser)
+                          </h3>
+                          <HelpTooltip
+                            title="Sidecar opcional de capturas (Playwright)"
+                            text="resident-ui se mantiene ligero sin Chromium integrado. Para tomar capturas headless desde la UI, levanta el sidecar opcional con: docker compose --profile screenshots up -d --build agent-browser. Nota: el login interactivo (--login) se sigue haciendo en tu equipo local."
+                          />
+                        </div>
+                        {catalog?.browser_sidecar && (
+                          <span
+                            className={`px-2 py-0.5 rounded border text-[10px] font-mono ${
+                              catalog.browser_sidecar.connected
+                                ? "border-green-800 bg-green-950/40 text-green-300"
+                                : "border-yellow-800 bg-yellow-950/40 text-yellow-200"
+                            }`}
+                            title={catalog.browser_sidecar.error || catalog.browser_sidecar.endpoint}
+                          >
+                            {catalog.browser_sidecar.connected
+                              ? `SIDECAR ACTIVO (${catalog.browser_sidecar.latency_ms ?? 0}ms)`
+                              : "SIDECAR APAGADO (opcional)"}
+                          </span>
+                        )}
+                      </div>
+
+                      {catalog?.browser_sidecar && !catalog.browser_sidecar.connected && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded border border-zinc-800 bg-zinc-900 text-[11px] font-mono text-zinc-300">
+                          <span>
+                            Activa el sidecar opcional para capturas headless:{" "}
+                            <code className="text-cyan-300">{catalog.browser_sidecar.start_command}</code>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => copyText("sidecar-cmd", catalog.browser_sidecar!.start_command)}
+                            className="px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 cursor-pointer"
+                          >
+                            {copiedId === "sidecar-cmd" ? "✓ Copiado" : "Copiar comando"}
+                          </button>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs font-mono">
+                        <label className="space-y-1">
+                          <span className="text-zinc-400">URL base objetivo (--url)</span>
+                          <input
+                            type="text"
+                            value={captureBaseUrl}
+                            onChange={(e) => setCaptureBaseUrl(e.target.value)}
+                            placeholder="http://host.docker.internal:4200"
+                            className="w-full bg-zinc-900 border border-zinc-700 rounded px-2.5 py-1.5 text-zinc-100"
+                          />
+                        </label>
+                        <div className="flex items-end pb-1.5">
+                          <label className="inline-flex items-center gap-2 text-zinc-300 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={captureSinSesion}
+                              onChange={(e) => setCaptureSinSesion(e.target.checked)}
+                            />
+                            Sin archivo de sesión (--sin-sesion, apps públicas o con mocks)
+                          </label>
+                        </div>
+                      </div>
+
+                      <label className="block space-y-1 text-xs font-mono">
+                        <span className="text-zinc-400">Guion de capturas (guion_capturas.json)</span>
+                        <textarea
+                          rows={5}
+                          value={captureGuionJson}
+                          onChange={(e) => setCaptureGuionJson(e.target.value)}
+                          placeholder='{"base_url":"http://host.docker.internal:4200","sin_sesion":true,"escenas":[{"id":"01","ruta":"/","archivo":"01_inicio.png"}]}'
+                          className="w-full bg-zinc-900 border border-zinc-700 rounded p-2.5 text-xs text-zinc-100 font-mono"
+                        />
+                      </label>
+
+                      <button
+                        type="button"
+                        disabled={runningKey !== null}
+                        onClick={() =>
+                          void runAction("skill", "capture_screenshots", manualSkill.skill, {
+                            guion_json: captureGuionJson,
+                            base_url: captureBaseUrl,
+                            sin_sesion: captureSinSesion,
+                          })
+                        }
+                        className="px-3.5 py-1.5 rounded bg-purple-700 hover:bg-purple-600 text-white text-xs font-mono font-semibold cursor-pointer disabled:opacity-50"
+                      >
+                        📸 Tomar capturas reproducibles (.png)
+                      </button>
                     </div>
                   </div>
                 </div>

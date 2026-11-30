@@ -1,0 +1,16 @@
+# Sidecar opcional de navegador headless (Playwright + Chromium) para capturas reproducibles de manuales.
+# No se construye ni arranca por defecto; actívalo únicamente con:
+#   docker compose --profile screenshots up -d --build agent-browser
+FROM mcr.microsoft.com/playwright:v1.65.1-noble
+
+WORKDIR /opt/playwright-server
+
+RUN npm init -y >/dev/null 2>&1 \
+  && npm install --no-audit --no-fund playwright-core@1.65.1 \
+  && chown -R pwuser:pwuser /opt/playwright-server
+
+USER pwuser
+
+EXPOSE 9222
+
+CMD ["npx", "playwright-core", "run-server", "--port", "9222", "--host", "0.0.0.0", "--path", "/playwright"]

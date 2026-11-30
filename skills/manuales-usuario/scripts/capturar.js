@@ -14,12 +14,17 @@ const path = require('path');
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); if (i < 0) return d; const v = process.argv[i + 1]; return v && !v.startsWith('--') ? v : true; };
 const guionPath = arg('guion');
-if (!guionPath || guionPath === true) { console.error('Uso: capturar.js --guion <guion.json> [--login] [--solo <id>] [--visible]'); process.exit(1); }
+if (!guionPath || guionPath === true) { console.error('Uso: capturar.js --guion <guion.json> [--login] [--solo <id>] [--visible] [--url <base_url>] [--out <dir>] [--ws <ws://...>] [--sin-sesion]'); process.exit(1); }
 const G = JSON.parse(fs.readFileSync(guionPath, 'utf8'));
+const urlOverride = arg('url');
+if (urlOverride && urlOverride !== true) G.base_url = urlOverride;
+if (arg('sin-sesion')) G.sin_sesion = true;
 const BASE = path.dirname(path.resolve(guionPath));
 const abs = (p) => path.resolve(BASE, p);
 const sesionPath = abs(G.estado_sesion || 'sesion.local.json');
-const salida = abs(G.salida || 'capturas');
+const outOverride = arg('out');
+const salida = (outOverride && outOverride !== true) ? path.resolve(outOverride) : abs(G.salida || 'capturas');
+const wsEndpoint = (arg('ws') && arg('ws') !== true ? arg('ws') : (process.env.PLAYWRIGHT_WS_ENDPOINT || '')).trim();
 const viewport = G.viewport || { width: 1366, height: 768 };
 const color = (G.resaltado && G.resaltado.color) || '#E53935';
 const grosor = (G.resaltado && G.resaltado.grosor) || 3;
@@ -33,6 +38,16 @@ function cargarPlaywright() {
 const { chromium } = cargarPlaywright();
 
 async function lanzar(headless) {
+  if (wsEndpoint) {
+    if (!headless) {
+      throw new Error('El modo interactivo (--login / --visible) requiere un navegador local en el host; el sidecar remoto PLAYWRIGHT_WS_ENDPOINT solo ejecuta capturas headless.');
+    }
+    return await chromium.connect(wsEndpoint, { timeout: 15000 });
+  }
+  const execPath = (process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || '').trim();
+  if (execPath) {
+    return await chromium.launch({ headless, executablePath: execPath });
+  }
   const canales = G.navegador ? [G.navegador] : ['chrome', 'msedge', undefined];
   let ultimo;
   for (const channel of canales) {
