@@ -6,7 +6,83 @@ from pathlib import Path
 from typing import Callable, Dict, List
 
 CUMPLE, NO_CUMPLE, NO_EVALUADO = "CUMPLE", "NO_CUMPLE", "NO_EVALUADO"
-SKIP_DIRS = {".git", "node_modules", "target", "build", "dist", "__pycache__", ".venv", "venv", "data", ".angular", ".next", ".nuxt", "coverage", ".cache"}
+SKIP_DIRS = {
+    ".git",
+    "node_modules",
+    "target",
+    "build",
+    "dist",
+    "__pycache__",
+    ".venv",
+    "venv",
+    "data",
+    ".angular",
+    ".next",
+    ".nuxt",
+    "coverage",
+    ".cache",
+    ".agents",
+    ".claude",
+    ".agent",
+    ".cursor",
+    ".opencode",
+    ".gemini",
+    ".codex",
+}
+
+_KIT_EXACT_RELS = frozenset({"sql/agent_memory.sql"})
+
+
+def is_framework_self_repo(root: Path) -> bool:
+    """True only when `root` IS the resident-agent-os framework source repo itself (not a consumer project with the kit)."""
+    if not ((root / "tests" / "test_version_consistency.py").is_file() and (root / "resident-ui" / "package.json").is_file()):
+        return False
+    pyproject = root / "pyproject.toml"
+    if pyproject.is_file():
+        try:
+            if re.search(r'^\s*name\s*=\s*["\']resident-agent-os["\']', pyproject.read_text(encoding="utf-8", errors="replace"), re.MULTILINE):
+                return True
+        except OSError:
+            return False
+    return False
+
+
+def kit_skip_top_dirs(root: Path) -> set[str]:
+    """Top-level directories belonging to an installed Resident Agent OS / CASMARTS kit in a consumer project.
+
+    These are agent governance/tooling assets, never application source code, so they must not pollute
+    project findings or show up as phantom project modules. Empty when auditing resident-agent-os itself.
+    """
+    if is_framework_self_repo(root):
+        return set()
+    skip: set[str] = set()
+    has_kit_marker = (root / ".agent").is_dir() or (root / ".framework-manifest.json").is_file() or (root / "AGENTS.md").is_file()
+    if (root / "verifiers" / "checks.py").is_file():
+        skip.add("verifiers")
+    if (root / "agent" / "cli.py").is_file() and (root / "agent" / "version.py").is_file():
+        skip.add("agent")
+    if (root / "memory" / "long_term_memory.py").is_file():
+        skip.add("memory")
+    if (root / "resident-ui" / "package.json").is_file():
+        try:
+            if '"resident-ui"' in (root / "resident-ui" / "package.json").read_text(encoding="utf-8", errors="replace"):
+                skip.add("resident-ui")
+        except OSError:
+            skip.add("resident-ui")
+    if (root / "skills").is_dir() and any((root / "skills").glob("*/SKILL.md")):
+        skip.add("skills")
+    if has_kit_marker:
+        for d in ("agents", "commands", "hooks", "rules"):
+            if (root / d).is_dir():
+                skip.add(d)
+    return skip
+
+
+def is_kit_excluded_rel(root: Path, rel_posix: str) -> bool:
+    """True when a repo-relative POSIX path belongs to the installed agent kit inside a consumer project."""
+    if is_framework_self_repo(root):
+        return False
+    return rel_posix in _KIT_EXACT_RELS
 
 
 @dataclass
@@ -20,9 +96,21 @@ class Result:
 
 def _files(root: Path, suffixes) -> List[Path]:
     out = []
+    kit_top = kit_skip_top_dirs(root)
+    self_repo = is_framework_self_repo(root)
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
-        out += [Path(dirpath) / f for f in filenames if f.endswith(tuple(suffixes))]
+        cur = Path(dirpath)
+        if cur == root and kit_top:
+            dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS and d not in kit_top]
+        else:
+            dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        for f in filenames:
+            if not f.endswith(tuple(suffixes)):
+                continue
+            p = cur / f
+            if not self_repo and p.relative_to(root).as_posix() in _KIT_EXACT_RELS:
+                continue
+            out.append(p)
     return sorted(out)
 
 
