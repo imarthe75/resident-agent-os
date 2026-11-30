@@ -45,3 +45,12 @@ Una automatización o un agente que depende de un modelo, un servicio o una herr
 
 ## 9. Entregables: el análisis final, no el historial de intentos
 Un reporte o resumen entregado presenta el **resultado final y su estado actual**; no cuenta lo que se intentó y no funcionó ni los errores intermedios ya corregidos. Esto no oculta límites: lo no logrado o no verificado se declara como estado actual («no verificado», «PARCIAL», «pendiente: requiere X») con su causa en una frase, sin el recorrido. El historial de un intento fallido solo se guarda donde sirve de lección (un ADR o el mensaje de commit), nunca en el entregable.
+
+## 10. Guardas, verificadores y falsos positivos
+- **Reporta solo lo que se puede demostrar.** Un verificador o una guarda que no puede decidir devuelve `NO_EVALUADO`, no un veredicto
+  elegido por conveniencia; lo que el catálogo o el código no demuestra se deja en paz.
+- **Una guarda con falsos positivos rechaza una vez y acepta la repetición idéntica.** Un falso aviso cuesta un turno, no la tarea: el
+  agente lee el motivo, y si insiste con el mismo comando o texto es porque tiene una razón. Una guarda que no se puede pasar convierte
+  una falsa alarma en un callejón sin salida. (Ejemplo en `scripts/hooks/loop-guard.js`.) Esto no aplica a las guardas de seguridad
+  (secretos, permisos, acciones destructivas), que no se saltan por insistir.
+- **La ausencia de resultado no es resultado**: ver la skill `verification-before-completion`.

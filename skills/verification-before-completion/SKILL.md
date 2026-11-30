@@ -80,6 +80,29 @@ docker compose logs --tail=20 [servicio]
 
 ---
 
+## Lectura posterior (readback) tras escribir
+
+Escribir y que no falle no prueba que quedó escrito. Después de todo cambio que persiste algo (una fila, un archivo de configuración, un
+permiso, un documento publicado, un secreto rotado), **léelo por una ruta distinta de la que usaste para escribirlo** y compáralo con lo que
+debía quedar:
+
+| Escribiste con… | Léelo con… |
+|---|---|
+| un `UPDATE`/`INSERT` desde el código | un `SELECT` independiente, o el endpoint de lectura que usará el cliente |
+| un cambio de configuración que el servicio carga al arrancar | la salida del propio servicio ya reiniciado (no el archivo) |
+| un permiso o un rol | una llamada hecha con la identidad afectada, que debe permitir y negar lo que corresponde |
+| un archivo publicado o generado | abrirlo desde su ubicación final (descarga real), no la copia que tenías en memoria |
+
+Si la lectura difiere de lo esperado, la tarea no está terminada aunque el comando de escritura haya salido con exit 0. Para cambios
+con riesgo, el orden completo es: **aplicar en un entorno de prueba → leer de vuelta → publicar → leer de vuelta → saber cómo deshacerlo**.
+
+## Ausencia de resultado no es resultado
+
+Cero hallazgos, cero filas, cero archivos modificados pueden significar «no hay nada» o «no miré». Antes de afirmar la primera lectura,
+comprueba que la herramienta **sí corrió sobre lo que creías** (archivos examinados, pruebas ejecutadas, respuesta del servicio) y declara
+cualquier sondeo que falló. Una consulta con filtros que devuelve 0 filas se verifica una vez contra los valores reales antes de darla por
+respuesta (el filtro puede estar mal escrito).
+
 ## Excusas que no cierran una tarea
 | Excusa | Realidad |
 |---|---|

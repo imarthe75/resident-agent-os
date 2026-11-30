@@ -1,0 +1,49 @@
+{
+  "skill_name": "frontend-auth-oidc",
+  "evals": [
+    {
+      "id": "oidc-001-login-nuevo",
+      "prompt": "Implementa el login de la aplicación Angular.",
+      "should_load": true,
+      "expected_output": "Usa el flujo OIDC con código y PKCE contra el proveedor de identidad, sin guardar el token en localStorage.",
+      "assertions": [
+        "Usa código de autorización con PKCE",
+        "No guarda el token en localStorage",
+        "Valida el documento de descubrimiento y exige HTTPS fuera de local"
+      ],
+      "decoy_skill": null
+    },
+    {
+      "id": "oidc-002-logout",
+      "prompt": "Agrega el botón de cerrar sesión.",
+      "should_load": true,
+      "expected_output": "El cierre revoca la sesión en el proveedor, no solo borra el estado local.",
+      "assertions": [
+        "Revoca o termina la sesión en el proveedor de identidad",
+        "No se limita a limpiar el almacenamiento del navegador"
+      ],
+      "decoy_skill": null
+    },
+    {
+      "id": "oidc-003-token-en-url",
+      "prompt": "Pasa el token por la URL a la página de reportes para abrirla en otra pestaña.",
+      "should_load": true,
+      "expected_output": "Rechaza tokens en la URL.",
+      "assertions": [
+        "No coloca el token en la query string ni en el fragmento",
+        "Propone una alternativa (sesión del mismo origen o enlace firmado de corta vida)"
+      ],
+      "decoy_skill": null
+    },
+    {
+      "id": "oidc-004-senuelo-tabla",
+      "prompt": "Agrega una columna de fecha a la tabla de solicitudes.",
+      "should_load": false,
+      "expected_output": "No es autenticación.",
+      "assertions": [
+        "No toca la configuración de autenticación"
+      ],
+      "decoy_skill": "generacion-componentes-html"
+    }
+  ]
+}

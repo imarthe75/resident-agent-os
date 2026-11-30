@@ -15,6 +15,8 @@ Todo lo que entra al contexto se vuelve a cobrar en cada turno siguiente. Leer m
 - **Excepción obligatoria:** la evidencia que exigen `rules/common/testing.md` y `rules/common/honesty.md` (salida real de las pruebas en el informe) se conserva completa en un archivo de log; el contexto solo necesita el resumen y los fallos.
 - El hook `scripts/hooks/compress-output.js` recorta automáticamente las salidas muy largas de **Bash**: conserva el inicio, el final, todas las líneas con error y el resumen de pruebas, y guarda el original completo en un archivo cuya ruta queda en la salida recortada. Solo actúa sobre Bash porque es la única herramienta cuya forma de salida está documentada; nunca toca Read, Edit ni Write. Se apaga con `ROS_COMPRESS_OUTPUT=0`.
 
+- El hook `scripts/hooks/loop-guard.js` detiene el cuarto intento de **el mismo comando Bash** que ya falló tres veces seguidas: repetirlo no cambia el resultado y cada intento se vuelve a cobrar. Avisa una vez (con el motivo en el mensaje) y deja pasar el siguiente intento idéntico, por si hay una razón concreta; un éxito reinicia la cuenta. Se apaga con `ROS_LOOP_GUARD=0`; el umbral es `ROS_LOOP_MAX_FAILS`.
+
 ## Razonar
 
 - El razonamiento oculto también se cobra. No reescribir la petición, no redactar la respuesta dos veces, no repasar estas reglas en voz baja.

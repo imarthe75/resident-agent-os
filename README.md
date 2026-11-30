@@ -330,6 +330,9 @@ Al terminar cada sesión:
 | Subagentes de solo lectura con veredicto único | revisión P0–P4 con APTO / APTO CON OBSERVACIONES / NO APTO; depurador con prueba de regresión; encabezado de subagente de Claude Code | `agents/` |
 | Orquestación y delegación | escala de esfuerzo, encargo completo, entrega por archivo, límite de reintentos y verificación | `contexts/orquestacion.md`, `skills/delegacion-subagentes/`, comandos `/team`, `/review`, `/audit`, `/debug` |
 | Mutation testing | PIT y Stryker solo sobre lo que cambia el MR, umbral que solo sube | `skills/pruebas-mutacion/`, `templates/ci/mutation-testing.gitlab-ci.yml` |
+| Deriva del contrato y de las migraciones | OpenAPI versionada que debe coincidir con la que genera el código; una sola cabeza de migraciones | `templates/ci/contract-drift.gitlab-ci.yml`, `rules/common/documentation.md` |
+| Datos personales y diccionario de datos | toda tabla y columna con `COMMENT ON`, y toda columna con dato personal declarada (por nombre, nunca por valor) | `rules/common/personal-data.md`, verificadores `data_dictionary` y `pii_classified`, `scripts/data_dictionary.py` |
+| Bucle de comandos | el cuarto intento del mismo comando que ya falló tres veces se detiene (avisa una vez) | `scripts/hooks/loop-guard.js`, `rules/common/context-diet.md` |
 | Especificación viva y prueba de lectura | máximo 5 preguntas; la spec se corrige antes que el código; un agente sin contexto prueba cada documento | `bdd-spec-driven-development`, `writing-plans`, `documentacion-codigo-y-api` |
 | Formato Agent Skills verificado | YAML estricto, `name` igual a la carpeta, descripción ≤ 1024 caracteres; guía para escribir skills | `tests/test_skill_descriptions.py`, `skills/README.md` |
 | Gemini CLI | lee `AGENTS.md` como contexto y comparte las skills en `.agents/skills/` | `templates/.gemini/settings.json` |

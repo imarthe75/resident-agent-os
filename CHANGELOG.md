@@ -2,6 +2,14 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.12 (2026-11-30)
+Ideas tomadas de NVIDIA auto-ontology (Apache-2.0): se leyó su diseño y se escribió código propio; no se copió nada.
+- **Hook `loop-guard`** (`scripts/hooks/loop-guard.js`, registrado en `.claude/settings.json` y `hooks/hooks.json`): detiene el cuarto intento del mismo comando Bash que falló tres veces seguidas. Avisa una vez y deja pasar el siguiente intento idéntico (una guarda que no se puede pasar convierte una falsa alarma en un callejón sin salida); un éxito reinicia la cuenta. `ROS_LOOP_GUARD=0` la apaga, `ROS_LOOP_MAX_FAILS` fija el umbral.
+- **Verificadores `data_dictionary` y `pii_classified`** y `scripts/data_dictionary.py`: todo `CREATE TABLE`/columna con `COMMENT ON`, y toda columna con dato personal (por NOMBRE, nunca por valor; es/en, ampliable con `.agent/personal-data.json`) declarada en su comentario. Un número de tarjeta en una columna de texto sin token/hash/cifrado se reporta. Regla nueva `rules/common/personal-data.md`.
+- **`tests/test_skill_claims.py`**: las herramientas `ros_*`, las variables `ROS_*`, los scripts citados y los hooks registrados (proyecto y plugin) existen. Acotado a propósito: un chequeo ingenuo de «todo lo que parece una variable» marcó 67 de 76 citas por error.
+- **`evals.json` por skill** (`evals/skills/README.md`, `tests/test_skill_evals.py`): descubribilidad (cuándo cargar la skill y cuándo no, con skill señuelo) y contenido, para `backend-seguridad`, `backend-modulo-crud` y `frontend-auth-oidc`.
+- **Reglas:** `rules/common/skills-authoring.md` (una skill codifica flujo, orden y trampas, no duplica catálogos; una sola fuente por dato); `honesty.md` §10 (guardas: reportar solo lo demostrable, rechazar una vez y aceptar la repetición idéntica); `ai-features.md` «Agentes que consultan bases de datos» (solo lectura en el árbol sintáctico, funciones prohibidas, nombres contra el catálogo, límites, 0 filas verificado, procedencia); skill `verification-before-completion`: **lectura posterior** tras escribir y «ausencia de resultado no es resultado».
+
 ## 1.0.11 (2026-11-30)
 - **Paquete completo de metodología en `/studio` (`POST /api/skills/package`, `src/lib/methodologyBatch.ts`):**
   - Botón «📦 Paquete completo del proyecto»: analiza el repositorio (stack, Dockerfile/compose/CI, frontend, `DECISIONS/`) y genera de una vez **todos los entregables que aplican** (borradores `.docx` + `INDICE_PAQUETE.md` + ZIP). Los que no aplican (p. ej. runbook sin Dockerfile) o son bajo demanda (cambio, soporte) se omiten con su motivo.
