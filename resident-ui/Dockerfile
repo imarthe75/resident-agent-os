@@ -1,6 +1,6 @@
 FROM node:26-alpine
 
-RUN apk add --no-cache postgresql-client python3 py3-yaml git
+RUN apk add --no-cache postgresql-client python3 py3-yaml py3-openpyxl py3-xlsxwriter git
 
 ENV NEXT_TELEMETRY_DISABLED=1
 

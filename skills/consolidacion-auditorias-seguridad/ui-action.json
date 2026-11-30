@@ -1,0 +1,51 @@
+{
+  "schema_version": "1.0",
+  "skill": "consolidacion-auditorias-seguridad",
+  "title": "Consolidación de Auditorías de Seguridad (Excel / Triage / SLA)",
+  "category": "security",
+  "kind": "security_consolidation",
+  "description": "Normaliza reportes SARIF y hallazgos, construye el libro de triage por causa raíz (.xlsx), la matriz de seguimiento con fórmulas y compara cierres entre corridas.",
+  "assets_dir": "assets",
+  "actions": [
+    {
+      "id": "parse_sarif",
+      "label": "Normalizar reportes SARIF",
+      "description": "Convierte uno o varios reportes SARIF 2.1.0 al formato normalizado de hallazgos para triage y comparación.",
+      "runtime": "python",
+      "script": "scripts/parse_sarif.py",
+      "requires": ["python3"],
+      "outputs": [".json"]
+    },
+    {
+      "id": "triage_workbook",
+      "label": "Generar Libro de Triage (.xlsx + matriz.json)",
+      "description": "Clasifica hallazgos contra el catálogo de causas raíz y produce el libro de triage en Excel + pendientes sin clasificar.",
+      "runtime": "python",
+      "script": "scripts/triage_report.py",
+      "requires": ["python3", "py:xlsxwriter"],
+      "outputs": [".xlsx", ".json"]
+    },
+    {
+      "id": "matrix_xlsx",
+      "label": "Generar Matriz de Seguimiento SLA (.xlsx)",
+      "description": "Genera la matriz ejecutiva en Excel con fórmulas, validación de datos, SLAs y firmas.",
+      "runtime": "python",
+      "script": "scripts/build_matrix_xlsx.py",
+      "requires": ["python3", "py:openpyxl"],
+      "outputs": [".xlsx"]
+    },
+    {
+      "id": "compare_runs",
+      "label": "Comparar cierre entre corridas",
+      "description": "Verifica qué hallazgos se resolvieron, persisten, son nuevos o muestran posible desplazamiento de línea.",
+      "runtime": "python",
+      "script": "scripts/comparar_corridas.py",
+      "requires": ["python3"],
+      "outputs": [".json"]
+    }
+  ],
+  "ai_draft": {
+    "supported": false,
+    "output_format": "json"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0",
+  "skill": "theming-tokens",
+  "title": "Estudio de Temas y Contraste WCAG AA",
+  "category": "theming",
+  "kind": "theme_tokens",
+  "description": "Genera escalas de color 50–950, variables CSS claro/oscuro, bloque @theme de Tailwind 4, preset de PrimeNG y reporte automático de contraste WCAG AA.",
+  "examples_dir": "examples",
+  "actions": [
+    {
+      "id": "generate_theme",
+      "label": "Generar tema y validar contraste WCAG",
+      "description": "Procesa tema.json y genera tema.css, tailwind-theme.css, <nombre>.preset.ts y contraste.md (falla con código 2 si algún par no cumple 4.5:1).",
+      "runtime": "node_esm",
+      "script": "scripts/generar_tema.mjs",
+      "requires": ["node"],
+      "outputs": [".css", ".ts", ".md"]
+    }
+  ],
+  "ai_draft": {
+    "supported": false,
+    "output_format": "json"
+  }
+}

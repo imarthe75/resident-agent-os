@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import HelpTooltip from "@/components/HelpTooltip";
 
@@ -11,23 +12,82 @@ interface CapabilitiesPayload {
   path_rules: Array<{ id: string; severity: string; globs: string[]; instructions: string }>;
 }
 
+interface ActionableSkillRef {
+  skill: string;
+  category: string;
+  title: string;
+}
+
 type TabKey = "skills" | "commands" | "path_rules";
+
+const CATEGORY_TO_TAB: Record<string, string> = {
+  methodology: "methodology",
+  manuals: "manuals",
+  theming: "theming",
+  security: "security",
+  operations: "operations",
+};
 
 export default function CapabilitiesPanel() {
   const [data, setData] = useState<CapabilitiesPayload | null>(null);
+  const [actionableMap, setActionableMap] = useState<Record<string, ActionableSkillRef>>({});
   const [tab, setTab] = useState<TabKey>("skills");
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [assistantSkill, setAssistantSkill] = useState<string | null>(null);
+  const [assistantModule, setAssistantModule] = useState("");
+  const [assistantNotes, setAssistantNotes] = useState("");
+  const [assistantPrompt, setAssistantPrompt] = useState<string | null>(null);
+  const [assistantBusy, setAssistantBusy] = useState(false);
+  const [copiedPrompt, setCopiedPrompt] = useState(false);
 
   useEffect(() => {
-    fetch("/api/capabilities", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d) => setData(d))
+    Promise.all([
+      fetch("/api/capabilities", { cache: "no-store" }).then((r) => r.json()),
+      fetch("/api/skills/actions", { cache: "no-store" })
+        .then((r) => r.json())
+        .catch((err) => {
+          console.error("[CapabilitiesPanel] failed loading actionable skills:", err);
+          return { skills: [] };
+        }),
+    ])
+      .then(([capData, actData]) => {
+        setData(capData as CapabilitiesPayload);
+        const map: Record<string, ActionableSkillRef> = {};
+        for (const item of (actData?.skills || []) as ActionableSkillRef[]) {
+          map[item.skill] = item;
+        }
+        setActionableMap(map);
+      })
       .catch((err) => {
         console.error("[CapabilitiesPanel] failed loading capabilities:", err);
         setError("No se pudo cargar el catálogo de capacidades.");
       });
   }, []);
+
+  const buildSkillEncargo = async (skillName: string) => {
+    setAssistantBusy(true);
+    setAssistantPrompt(null);
+    try {
+      const res = await fetch("/api/skills/ai-draft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "prompt",
+          skill: skillName,
+          module_name: assistantModule,
+          user_notes: assistantNotes,
+        }),
+      });
+      const out = await res.json();
+      setAssistantPrompt(out.prompt || out.error || "No se pudo generar el encargo.");
+    } catch (err) {
+      console.error("[CapabilitiesPanel] failed building prompt:", err);
+      setAssistantPrompt("Error al generar el encargo estructurado.");
+    } finally {
+      setAssistantBusy(false);
+    }
+  };
 
   const q = query.trim().toLowerCase();
   const skills = (data?.skills || []).filter(
@@ -131,24 +191,123 @@ export default function CapabilitiesPanel() {
       </div>
 
       {tab === "skills" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {skills.length === 0 ? (
-            <div className="col-span-full p-5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs font-mono text-zinc-400">
-              No se encontraron skills que coincidan con la búsqueda.
-            </div>
-          ) : (
-            skills.map((s) => (
-              <div key={s.name} className="bg-zinc-900 border border-zinc-800 rounded-lg p-4 space-y-2 flex flex-col justify-between">
-                <div className="space-y-1.5">
-                  <div className="text-sm font-mono font-bold text-green-400">{s.name}</div>
-                  <p className="text-xs text-zinc-300 leading-relaxed">{s.description || "Sin descripción."}</p>
-                </div>
-                <div className="text-[10px] font-mono text-zinc-500 pt-2 border-t border-zinc-800/70 truncate">
-                  {s.path}
-                </div>
+        <div className="space-y-4">
+          {assistantSkill && (
+            <div className="bg-zinc-900 border border-indigo-800 rounded-lg p-4 space-y-3 font-mono text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-indigo-300">
+                  🤖 Preparar encargo IA para la skill: {assistantSkill}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAssistantSkill(null);
+                    setAssistantPrompt(null);
+                  }}
+                  className="text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                >
+                  ✕ Cerrar
+                </button>
               </div>
-            ))
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  value={assistantModule}
+                  onChange={(e) => setAssistantModule(e.target.value)}
+                  placeholder="Módulo o ruta objetivo (ej. facturación, src/api)"
+                  className="bg-zinc-950 border border-zinc-700 rounded px-2.5 py-1.5 text-zinc-100"
+                />
+                <input
+                  type="text"
+                  value={assistantNotes}
+                  onChange={(e) => setAssistantNotes(e.target.value)}
+                  placeholder="Objetivo concreto o criterio de aceptación…"
+                  className="bg-zinc-950 border border-zinc-700 rounded px-2.5 py-1.5 text-zinc-100"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={assistantBusy}
+                  onClick={() => void buildSkillEncargo(assistantSkill)}
+                  className="px-3 py-1.5 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  {assistantBusy ? "Armando encargo…" : "📋 Generar encargo estructurado"}
+                </button>
+                {assistantPrompt && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(assistantPrompt).catch((err) => console.error(err));
+                      setCopiedPrompt(true);
+                      setTimeout(() => setCopiedPrompt(false), 2000);
+                    }}
+                    className="px-3 py-1.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-100 cursor-pointer"
+                  >
+                    {copiedPrompt ? "✓ Copiado al portapapeles" : "Copiar encargo"}
+                  </button>
+                )}
+              </div>
+              {assistantPrompt && (
+                <pre className="p-3 rounded bg-zinc-950 border border-zinc-800 text-[11px] text-zinc-300 whitespace-pre-wrap max-h-60 overflow-y-auto">
+                  {assistantPrompt}
+                </pre>
+              )}
+            </div>
           )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {skills.length === 0 ? (
+              <div className="col-span-full p-5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs font-mono text-zinc-400">
+                No se encontraron skills que coincidan con la búsqueda.
+              </div>
+            ) : (
+              skills.map((s) => {
+                const actionable = actionableMap[s.name];
+                const studioTab = actionable ? CATEGORY_TO_TAB[actionable.category] || "methodology" : null;
+                return (
+                  <div
+                    key={s.name}
+                    className="bg-zinc-900 border border-zinc-800 rounded-lg p-4 space-y-3 flex flex-col justify-between"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-sm font-mono font-bold text-green-400 truncate">{s.name}</div>
+                        {actionable && (
+                          <span className="px-2 py-0.5 rounded border border-green-800 bg-green-950/50 text-green-300 text-[10px] font-mono shrink-0">
+                            ⚡ UI
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-zinc-300 leading-relaxed">{s.description || "Sin descripción."}</p>
+                    </div>
+                    <div className="pt-2 border-t border-zinc-800/70 flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-mono text-zinc-500 truncate">{s.path}</span>
+                      {actionable && studioTab ? (
+                        <Link
+                          href={`/studio?tab=${encodeURIComponent(studioTab)}&skill=${encodeURIComponent(s.name)}`}
+                          className="px-2.5 py-1 rounded bg-green-700 hover:bg-green-600 text-white text-[11px] font-mono shrink-0"
+                        >
+                          Ejecutar →
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAssistantSkill(s.name);
+                            setAssistantPrompt(null);
+                          }}
+                          className="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-[11px] font-mono shrink-0 cursor-pointer"
+                        >
+                          Encargo IA
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
         </div>
       )}
 

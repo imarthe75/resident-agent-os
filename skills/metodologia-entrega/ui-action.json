@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "skill": "metodologia-entrega",
+  "title": "Entregables de Metodología (Plantillas Markdown → DOCX)",
+  "category": "methodology",
+  "kind": "methodology_markdown",
+  "description": "Verifica compuertas de calidad (pendientes, firmas y secretos) y genera entregables oficiales en formato .docx con la identidad de marca desde las plantillas de metodología.",
+  "templates_dir": "plantillas",
+  "examples_dir": "examples",
+  "brand_file": "references/marca.json",
+  "actions": [
+    {
+      "id": "verify_deliverable",
+      "label": "Verificar compuerta del documento",
+      "description": "Comprueba que no existan pendientes «...», secciones IA sin Revisó, secciones faltantes ni secretos.",
+      "runtime": "python",
+      "script": "scripts/verificar_entregable.py",
+      "requires": ["python3"],
+      "outputs": ["stdout"]
+    },
+    {
+      "id": "render_deliverable",
+      "label": "Generar entregable (.docx)",
+      "description": "Convierte el documento Markdown en un archivo .docx con encabezados, tablas y marca institucional (soporta modo borrador).",
+      "runtime": "node_esm",
+      "script": "scripts/render_docx.mjs",
+      "requires": ["node", "npm:docx"],
+      "outputs": [".docx"]
+    }
+  ],
+  "ai_draft": {
+    "supported": true,
+    "output_format": "markdown",
+    "human_only_note": "Firmas, fechas de sesión, decisiones y montos deben permanecer con marcador «Pendiente de revisión humana»."
+  }
+}

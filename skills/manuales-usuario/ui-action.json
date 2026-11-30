@@ -1,0 +1,55 @@
+{
+  "schema_version": "1.0",
+  "skill": "manuales-usuario",
+  "title": "Manuales de Usuario de Módulo",
+  "category": "manuals",
+  "kind": "user_manual",
+  "description": "Extrae evidencia del código real, valida reglas contrastadas y genera el manual de usuario en .docx junto con su hoja de validación PQA.",
+  "schemas_dir": "schemas",
+  "manifests_dir": "references/manifiestos",
+  "examples_dir": "examples",
+  "actions": [
+    {
+      "id": "extract_evidence",
+      "label": "Extraer evidencia del código",
+      "description": "Localiza y cita archivo:línea en backend y frontend para construir la evidencia base antes de redactar el manual.",
+      "runtime": "node_cjs",
+      "script": "scripts/evidencia.js",
+      "requires": ["node"],
+      "outputs": [".md"]
+    },
+    {
+      "id": "validate_rules",
+      "label": "Validar reglas contrastadas",
+      "description": "Ejecuta la compuerta de reglas (reglas_contrastadas.md) y verifica si cada cita existe en el repositorio.",
+      "runtime": "node_cjs",
+      "script": "scripts/validar_reglas.js",
+      "requires": ["node"],
+      "outputs": ["stdout"]
+    },
+    {
+      "id": "render_manual",
+      "label": "Generar manual (.docx + hoja PQA)",
+      "description": "Valida payload.json contra el contrato, aplica compuertas y produce el manual .docx más su hoja de validación.",
+      "runtime": "node_cjs",
+      "script": "scripts/render.js",
+      "requires": ["node", "npm:docx", "npm:ajv", "npm:js-yaml"],
+      "outputs": [".docx", "_validacion.md"]
+    },
+    {
+      "id": "capture_screenshots",
+      "label": "Capturar pantallas reproducibles",
+      "description": "Ejecuta guion_capturas.json con Playwright contra la aplicación en vivo (requiere playwright-core + navegador instalado).",
+      "runtime": "node_cjs",
+      "script": "scripts/capturar.js",
+      "requires": ["node", "npm:playwright-core"],
+      "outputs": [".png"]
+    }
+  ],
+  "ai_draft": {
+    "supported": true,
+    "output_format": "json",
+    "default_code": "MANUAL-USUARIO",
+    "human_only_note": "Solo cita reglas confirmadas en el código real; deja vacíos los campos de aprobación y fechas humanas."
+  }
+}
