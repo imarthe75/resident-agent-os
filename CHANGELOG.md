@@ -2,6 +2,13 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.11 (2026-11-30)
+- **Paquete completo de metodología en `/studio` (`POST /api/skills/package`, `src/lib/methodologyBatch.ts`):**
+  - Botón «📦 Paquete completo del proyecto»: analiza el repositorio (stack, Dockerfile/compose/CI, frontend, `DECISIONS/`) y genera de una vez **todos los entregables que aplican** (borradores `.docx` + `INDICE_PAQUETE.md` + ZIP). Los que no aplican (p. ej. runbook sin Dockerfile) o son bajo demanda (cambio, soporte) se omiten con su motivo.
+  - Honestidad: solo se rellena lo derivable (proyecto, fecha, evidencia del repositorio); firmas, decisiones y datos no derivables quedan como `«pendiente»`; los `.docx` salen marcados BORRADOR. Para el conjunto con contrato JSON (`generador-entregables-ca`, 51 códigos) se emiten esqueletos de payload con los campos faltantes (no se genera `.docx` sin datos reales).
+- **Memoria Hub-and-Spoke tolerante a puertos ocupados y proyectos sin Git:** nuevo `agent/env.py` (carga `.env` sin pisar el shell; `POSTGRES_HOST_PORT`/`VALKEY_HOST_PORT`), `docker-compose.yml` con puertos configurables, `healthcheck` y `depends_on: service_healthy` (`docker compose up -d --wait`), `.env.example`, `ros memory --wait` y sugerencias accionables cuando PostgreSQL no responde o hay otro servidor en 5432. Se eliminan los `container_name` fijos para evitar colisiones entre proyectos.
+- **`/settings` con ayuda contextual:** tooltip por variable, guías desplegables para Centinela (`PREFLIGHT_URL`/token/`ROS_PROJECT_ID`), LLM, Playwright y OTLP (ruta `/v1/logs`), y la prueba de Centinela ahora indica si el activo es reconocido (`known_asset`).
+
 ## 1.0.10 (2026-11-30)
 - **Configuración segura del entorno en caliente (`/settings`, `/api/settings` · ADR-0008):**
   - Nueva vista **`⚙️ Configuración` (`/settings`)** para administrar variables de **Centinela/Preflight** (`PREFLIGHT_URL`, `PREFLIGHT_TOKEN`, `ROS_PROJECT_ID`), **proveedores LLM** (`ROS_LLM_*`, `OPENAI_API_KEY`, `OLLAMA_*`, `ANTHROPIC_*`, `GEMINI_*`), **sidecar Playwright** (`PLAYWRIGHT_WS_ENDPOINT`) y **telemetría OTLP** (`ROS_OTLP_ENDPOINT`).

@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from agent.env import load_dotenv_if_present, resolve_pg_connection, resolve_valkey_connection  # noqa: E402
 from agent.model_routing import list_agent_routing, resolve_model  # noqa: E402
 from agent.review_prepare import prepare_review, relocate_finding  # noqa: E402
 from agent.telemetry import (  # noqa: E402
@@ -48,10 +49,12 @@ def run_doctor(target: Path) -> dict[str, Any]:
     """Inspect runtimes, .agent files, Hub Valkey/PostgreSQL connectivity, and detected AI host configs."""
     target = Path(target).resolve()
     agent_dir = target / ".agent"
-    valkey_host = os.getenv("VALKEY_HOST", "127.0.0.1")
-    valkey_port = int(os.getenv("VALKEY_PORT", "6379"))
-    pg_host = os.getenv("POSTGRES_HOST", "127.0.0.1")
-    pg_port = int(os.getenv("POSTGRES_PORT", "5432"))
+    vk_cfg = resolve_valkey_connection([target, Path.cwd(), ROOT])
+    pg_cfg = resolve_pg_connection([target, Path.cwd(), ROOT])
+    valkey_host = str(vk_cfg["host"])
+    valkey_port = int(vk_cfg["port"])
+    pg_host = str(pg_cfg["host"])
+    pg_port = int(pg_cfg["port"])
 
     valkey_ok, valkey_err = _tcp_check(valkey_host, valkey_port)
     pg_ok, pg_err = _tcp_check(pg_host, pg_port)
@@ -118,6 +121,8 @@ def run_doctor(target: Path) -> dict[str, Any]:
 
 
 def _mcp_server_config(framework_root: Path, project_id: str) -> dict[str, Any]:
+    vk_cfg = resolve_valkey_connection([Path.cwd(), framework_root])
+    pg_cfg = resolve_pg_connection([Path.cwd(), framework_root])
     return {
         "mcpServers": {
             "resident-agent-os": {
@@ -126,8 +131,10 @@ def _mcp_server_config(framework_root: Path, project_id: str) -> dict[str, Any]:
                 "env": {
                     "PYTHONPATH": str(framework_root),
                     "ROS_PROJECT_ID": project_id,
-                    "VALKEY_HOST": os.getenv("VALKEY_HOST", "127.0.0.1"),
-                    "POSTGRES_HOST": os.getenv("POSTGRES_HOST", "127.0.0.1"),
+                    "VALKEY_HOST": str(vk_cfg["host"]),
+                    "VALKEY_HOST_PORT": str(vk_cfg["port"]),
+                    "POSTGRES_HOST": str(pg_cfg["host"]),
+                    "POSTGRES_HOST_PORT": str(pg_cfg["port"]),
                 },
             }
         }
@@ -213,20 +220,37 @@ def init_host(target: Path, host: str, *, dry_run: bool = False) -> dict[str, An
     return out
 
 
-def inspect_memory(project_id: Optional[str] = None, limit: int = 10) -> dict[str, Any]:
+def inspect_memory(
+    project_id: Optional[str] = None,
+    limit: int = 10,
+    wait_seconds: float = 0.0,
+) -> dict[str, Any]:
     """Query Hub Valkey + PostgreSQL connectivity and list recent memories & summaries honestly."""
-    valkey_host = os.getenv("VALKEY_HOST", "127.0.0.1")
-    valkey_port = int(os.getenv("VALKEY_PORT", "6379"))
-    pg_host = os.getenv("POSTGRES_HOST", "127.0.0.1")
-    pg_port = int(os.getenv("POSTGRES_PORT", "5432"))
+    import time
+
+    vk_cfg = resolve_valkey_connection([Path.cwd(), ROOT])
+    pg_cfg = resolve_pg_connection([Path.cwd(), ROOT])
+    valkey_host = str(vk_cfg["host"])
+    valkey_port = int(vk_cfg["port"])
+    pg_host = str(pg_cfg["host"])
+    pg_port = int(pg_cfg["port"])
+    pg_password = str(pg_cfg["password"] or "")
 
     valkey_ok, valkey_err = _tcp_check(valkey_host, valkey_port)
     pg_ok, pg_err = _tcp_check(pg_host, pg_port)
+    deadline = time.monotonic() + max(0.0, float(wait_seconds or 0.0))
+    while (not pg_ok or not valkey_ok) and time.monotonic() < deadline:
+        time.sleep(0.5)
+        if not valkey_ok:
+            valkey_ok, valkey_err = _tcp_check(valkey_host, valkey_port)
+        if not pg_ok:
+            pg_ok, pg_err = _tcp_check(pg_host, pg_port)
 
     memories: list[dict[str, Any]] = []
     summaries: list[dict[str, Any]] = []
     schema_ready = False
-    if pg_ok and os.getenv("POSTGRES_PASSWORD"):
+    hint: Optional[str] = None
+    if pg_ok and pg_password:
         try:
             from memory.long_term_memory import LongTermMemory
 
@@ -236,13 +260,37 @@ def inspect_memory(project_id: Optional[str] = None, limit: int = 10) -> dict[st
                 if schema_ready:
                     memories = ltm.list_memories(project_id=project_id, limit=limit)
                     summaries = ltm.list_session_summaries(project_id=project_id, limit=limit)
+                else:
+                    hint = (
+                        f"El servidor PostgreSQL en {pg_host}:{pg_port} respondió pero no tiene el esquema "
+                        f"`memory.agent_memory`. Si ya tienes otro PostgreSQL externo en el puerto {pg_port}, "
+                        "define POSTGRES_HOST_PORT=55432 en .env y ejecuta "
+                        "`docker compose up -d --wait agent-db agent-cache`. Si es tu contenedor agent-db, "
+                        "aplica `docker compose exec -T agent-db psql -U admin -d db_resident_knowledge < sql/agent_memory.sql`."
+                    )
             finally:
                 ltm.close()
+        except ImportError as e:
+            logger.warning("Missing Python dependency for memory inspection: %s", e, exc_info=True)
+            pg_err = f"Falta una dependencia de Python: {e}"
+            hint = "Instala las dependencias en tu entorno: `python3 -m pip install -r requirements.txt` (psycopg2-binary, redis, numpy)."
         except Exception as e:
             logger.warning("PostgreSQL query failed in inspect_memory: %s", e, exc_info=True)
             pg_err = str(e)
-    elif pg_ok and not os.getenv("POSTGRES_PASSWORD"):
+            hint = (
+                f"No se pudo autenticar o consultar {pg_host}:{pg_port}. Si existe otro PostgreSQL externo "
+                f"en el puerto {pg_port}, define POSTGRES_HOST_PORT=55432 en .env y ejecuta "
+                "`docker compose up -d --wait agent-db agent-cache`."
+            )
+    elif pg_ok and not pg_password:
         pg_err = "POSTGRES_PASSWORD not set (TCP reachable only)"
+        hint = "Define POSTGRES_PASSWORD en tu archivo .env (puedes copiar .env.example a .env) o expórtalo en tu terminal."
+    elif not pg_ok:
+        hint = (
+            f"PostgreSQL no aceptó conexión en {pg_host}:{pg_port}. "
+            "Usa `docker compose up -d --wait agent-db agent-cache` para esperar a que termine de iniciar. "
+            "Si ya tienes otro PostgreSQL externo en 5432, define `POSTGRES_HOST_PORT=55432` en `.env` y vuelve a levantar `agent-db`."
+        )
 
     return {
         "project_id": project_id or "all",
@@ -253,6 +301,7 @@ def inspect_memory(project_id: Optional[str] = None, limit: int = 10) -> dict[st
             "connected": pg_ok,
             "schema_ready": schema_ready,
             "error": pg_err,
+            "hint": hint,
             "memories": memories,
             "session_summaries": summaries,
         },
@@ -334,6 +383,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_mem = sub.add_parser("memory", help="Inspect Hub Valkey/PostgreSQL health and memories by project")
     p_mem.add_argument("--project", default=None)
     p_mem.add_argument("--limit", type=int, default=10)
+    p_mem.add_argument("--wait", type=float, default=0.0, help="Seconds to wait for Valkey/PostgreSQL TCP readiness")
     p_mem.add_argument("--json", action="store_true")
 
     p_rt = sub.add_parser("route", help="Resolve recommended model/tier for a subagent or task (provider-agnostic)")
@@ -361,6 +411,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     if not args.command:
         ap.print_help()
         return 0
+
+    load_dotenv_if_present([Path.cwd(), ROOT])
 
     if args.command == "doctor":
         rep = run_doctor(Path(args.path))
@@ -516,7 +568,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 0 if rep["status"] in ("exact", "relocated") else 1
 
     if args.command == "memory":
-        rep = inspect_memory(project_id=args.project, limit=args.limit)
+        rep = inspect_memory(project_id=args.project, limit=args.limit, wait_seconds=args.wait)
         if args.json:
             print(json.dumps(rep, ensure_ascii=False, indent=2))
         else:
@@ -525,6 +577,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             print(f"Hub Memory (project={rep['project_id']}):")
             print(f"  Valkey ({vk['host']}:{vk['port']}): {'up' if vk['connected'] else 'down'} {vk['error'] or ''}")
             print(f"  PostgreSQL ({pg['host']}:{pg['port']}): {'up' if pg['connected'] else 'down'} schema_ready={pg['schema_ready']} {pg['error'] or ''}")
+            if pg.get("hint"):
+                print(f"  Sugerencia: {pg['hint']}")
             print(f"  Memorias: {len(pg['memories'])} | Resúmenes de sesión: {len(pg['session_summaries'])}")
         return 0
 

@@ -202,6 +202,8 @@ export default function SkillsStudioPanel() {
   const [methOutputName, setMethOutputName] = useState<string>("entregable");
   const [methFilter, setMethFilter] = useState<string>("");
   const [methContractNote, setMethContractNote] = useState<string | null>(null);
+  const [pkgProject, setPkgProject] = useState<string>("");
+  const [pkgOrg, setPkgOrg] = useState<string>("");
 
   // Manuals state
   const [manualPayloadJson, setManualPayloadJson] = useState<string>("{}");
@@ -428,6 +430,28 @@ export default function SkillsStudioPanel() {
     } catch (err) {
       console.error("[SkillsStudioPanel] Execution error:", err);
       setBannerError("Error de comunicación al ejecutar la acción.");
+    } finally {
+      setRunningKey(null);
+    }
+  };
+
+  const runPackage = async (skill: string) => {
+    const key = `package:${skill}`;
+    setRunningKey(key);
+    setBannerError(null);
+    try {
+      const res = await fetch("/api/skills/package", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ skill, project_name: pkgProject.trim() || undefined, organizacion: pkgOrg.trim() || undefined }),
+      });
+      const rec = (await res.json()) as SkillRunRecord;
+      setLastRun(rec);
+      const actRes = await fetch("/api/skills/actions", { cache: "no-store" });
+      if (actRes.ok) setCatalog((await actRes.json()) as ActionsPayload);
+    } catch (err) {
+      console.error("[SkillsStudioPanel] Package generation error:", err);
+      setBannerError("Error de comunicación al generar el paquete completo.");
     } finally {
       setRunningKey(null);
     }
@@ -780,6 +804,48 @@ export default function SkillsStudioPanel() {
                             </div>
                           ))}
                         </div>
+                      </div>
+
+                      <div className="rounded-lg border border-emerald-800/70 bg-emerald-950/20 p-4 space-y-3 text-xs font-mono">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-emerald-200">📦 Paquete completo del proyecto</span>
+                          <HelpTooltip
+                            title="Generar todo el conjunto"
+                            text="Analiza el repositorio (stack, Dockerfile, CI, ADR, frontend) y genera de una vez todos los entregables que APLICAN al proyecto. Solo rellena lo derivable; firmas, decisiones y datos no derivables quedan como pendientes (nunca se inventan). Los .docx salen en modo BORRADOR con un índice y un ZIP descargable. Los entregables sin aplicabilidad (p. ej. runbook sin Dockerfile) se omiten con su motivo."
+                          />
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          <label className="space-y-1">
+                            <span className="text-zinc-400">Nombre del proyecto (vacío = ROS_PROJECT_ID o carpeta)</span>
+                            <input
+                              type="text"
+                              value={pkgProject}
+                              onChange={(e) => setPkgProject(e.target.value)}
+                              className="w-full bg-zinc-950 border border-zinc-700 rounded px-2.5 py-1.5 text-zinc-100"
+                            />
+                          </label>
+                          <label className="space-y-1">
+                            <span className="text-zinc-400">Organización (membrete)</span>
+                            <input
+                              type="text"
+                              value={pkgOrg}
+                              onChange={(e) => setPkgOrg(e.target.value)}
+                              className="w-full bg-zinc-950 border border-zinc-700 rounded px-2.5 py-1.5 text-zinc-100"
+                            />
+                          </label>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={runningKey !== null}
+                          onClick={() => void runPackage(activeMethSkill.skill)}
+                          className="px-4 py-2 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer disabled:opacity-50"
+                        >
+                          {runningKey === `package:${activeMethSkill.skill}`
+                            ? "Generando paquete…"
+                            : activeMethSkill.kind === "methodology_json"
+                              ? "📦 Generar esqueletos de todo el conjunto (.json + ZIP)"
+                              : "📦 Generar todo el conjunto aplicable (.docx borrador + ZIP)"}
+                        </button>
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs font-mono">

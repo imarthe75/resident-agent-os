@@ -106,8 +106,8 @@ export default function MemoryPanel() {
             {memories.length === 0 ? (
               <EmptyStateGuide
                 title="Sin recuerdos en PostgreSQL todavía"
-                explanation="La tabla memory.agent_memory aún no tiene registros para este filtro (o PostgreSQL está apagado). Levanta el Hub o consulta el estado de memoria con:"
-                command="docker compose up -d agent-db agent-cache && python3 -m agent memory"
+                explanation="La tabla memory.agent_memory aún no tiene registros para este filtro (o PostgreSQL está apagado). Si ya tienes otro PostgreSQL en el puerto 5432, define POSTGRES_HOST_PORT=55432 en .env antes de levantar el Hub:"
+                command="docker compose up -d --wait agent-db agent-cache && python3 -m agent memory"
               />
             ) : (
               memories.map((m) => (

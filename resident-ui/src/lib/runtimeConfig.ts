@@ -10,6 +10,7 @@ export interface RuntimeConfigVarDef {
   group: ConfigGroup;
   label: string;
   description: string;
+  help: string;
   secret: boolean;
   placeholder: string;
   urlSchemes?: string[];
@@ -22,6 +23,7 @@ export const RUNTIME_CONFIG_SCHEMA: RuntimeConfigVarDef[] = [
     group: "centinela",
     label: "URL de Centinela (Preflight)",
     description: "URL base del servidor de Centinela AI para consultar hallazgos previos y evidencia en /audit.",
+    help: "Escribe solo la URL base sin '/api/preflight' al final (ROS lo añade automáticamente). Ej.: https://centinela.tu-dominio o http://host.docker.internal:8302 si Centinela corre en tu mismo equipo Docker.",
     secret: false,
     placeholder: "https://centinela.mi-organizacion.local",
     urlSchemes: ["http:", "https:"],
@@ -30,7 +32,8 @@ export const RUNTIME_CONFIG_SCHEMA: RuntimeConfigVarDef[] = [
     key: "PREFLIGHT_TOKEN",
     group: "centinela",
     label: "Token / API Key de Centinela",
-    description: "Credencial de solo lectura para consultar /api/preflight en Centinela (cifrada AES-256-GCM en disco).",
+    description: "Credencial Bearer para consultar /api/preflight en Centinela (cifrada AES-256-GCM en disco).",
+    help: "Centinela valida esta credencial en la cabecera 'Authorization: Bearer <token>'. En instancias con API_AUTH_MODE=enforce usa el token de servicio o token OIDC vigente; déjalo vacío si tu instancia no exige autenticación.",
     secret: true,
     placeholder: "Pega un nuevo token (vacío = conservar actual)",
   },
@@ -39,8 +42,9 @@ export const RUNTIME_CONFIG_SCHEMA: RuntimeConfigVarDef[] = [
     group: "centinela",
     label: "Identificador de proyecto (ROS_PROJECT_ID)",
     description: "Nombre del activo/proyecto usado al consultar Centinela y aislar memoria Hub-and-Spoke.",
+    help: "En Centinela corresponde al campo asset_name del inventario: GitLab/<grupo>/<proyecto>@<rama> (o el prefijo sin @rama, ej. GitLab/arquitectura/resident-agent-os). Si tu carpeta aún no está en GitLab, usa un identificador corto para aislar la memoria local.",
     secret: false,
-    placeholder: "mi-proyecto",
+    placeholder: "GitLab/grupo/proyecto@main",
   },
   // Proveedores LLM
   {
@@ -48,6 +52,7 @@ export const RUNTIME_CONFIG_SCHEMA: RuntimeConfigVarDef[] = [
     group: "llm",
     label: "URL base OpenAI-compatible (ROS_LLM_BASE_URL)",
     description: "Endpoint compatible con /v1/chat/completions (vLLM, LiteLLM, Azure, OpenAI proxy, etc.).",
+    help: "Indica la URL base hasta /v1 (sin /chat/completions). Útil para proxies corporativos LiteLLM, vLLM o gateways internos compatibles con la API de OpenAI.",
     secret: false,
     placeholder: "https://api.openai.com/v1",
     urlSchemes: ["http:", "https:"],
@@ -57,6 +62,7 @@ export const RUNTIME_CONFIG_SCHEMA: RuntimeConfigVarDef[] = [
     group: "llm",
     label: "Modelo OpenAI-compatible (ROS_LLM_MODEL)",
     description: "Nombre del modelo para el endpoint OpenAI-compatible.",
+    help: "Identificador exacto del modelo expuesto por tu endpoint (p. ej. gpt-4.1-mini, deepseek-coder, etc.). Si se omite, se usa el predeterminado de .agent/model-routing.json.",
     secret: false,
     placeholder: "gpt-4.1-mini",
   },
@@ -65,6 +71,7 @@ export const RUNTIME_CONFIG_SCHEMA: RuntimeConfigVarDef[] = [
     group: "llm",
     label: "API Key OpenAI-compatible (ROS_LLM_API_KEY)",
     description: "Clave Bearer para ROS_LLM_BASE_URL (cifrada AES-256-GCM, nunca se devuelve al navegador).",
+    help: "Se envía como Authorization: Bearer al endpoint definido en ROS_LLM_BASE_URL. Si guardas vacío no borra la clave existente; usa el botón 'Limpiar' para quitarla.",
     secret: true,
     placeholder: "sk-... (vacío = conservar actual)",
   },
@@ -73,6 +80,7 @@ export const RUNTIME_CONFIG_SCHEMA: RuntimeConfigVarDef[] = [
     group: "llm",
     label: "OpenAI API Key (OPENAI_API_KEY)",
     description: "Clave de OpenAI para redactar borradores en /studio (cifrada AES-256-GCM).",
+    help: "Habilita el proveedor OpenAI directo (https://api.openai.com/v1) para «Asistente de Borrador IA» y la generación en lote asistida en /studio.",
     secret: true,
     placeholder: "sk-... (vacío = conservar actual)",
   },
@@ -81,6 +89,7 @@ export const RUNTIME_CONFIG_SCHEMA: RuntimeConfigVarDef[] = [
     group: "llm",
     label: "Host de Ollama local (OLLAMA_HOST)",
     description: "Servidor Ollama local o en red (ej. http://host.docker.internal:11434).",
+    help: "Desde resident-ui dentro de Docker usa http://host.docker.internal:11434 para conectar con Ollama corriendo en tu equipo sin enviar código fuera de tu red.",
     secret: false,
     placeholder: "http://host.docker.internal:11434",
     urlSchemes: ["http:", "https:"],
@@ -90,6 +99,7 @@ export const RUNTIME_CONFIG_SCHEMA: RuntimeConfigVarDef[] = [
     group: "llm",
     label: "Modelo Ollama (OLLAMA_MODEL)",
     description: "Modelo cargado en Ollama para borradores locales sin salir de tu red.",
+    help: "Debe coincidir con un modelo ya descargado (`ollama list`), por ejemplo qwen2.5-coder:14b o llama3.1:8b.",
     secret: false,
     placeholder: "qwen2.5-coder:14b",
   },
@@ -98,6 +108,7 @@ export const RUNTIME_CONFIG_SCHEMA: RuntimeConfigVarDef[] = [
     group: "llm",
     label: "Anthropic Claude API Key",
     description: "Clave de Anthropic para el asistente de borradores IA (cifrada AES-256-GCM).",
+    help: "Clave sk-ant-... de console.anthropic.com para redactar borradores de entregables y manuales en /studio.",
     secret: true,
     placeholder: "sk-ant-... (vacío = conservar actual)",
   },
@@ -106,6 +117,7 @@ export const RUNTIME_CONFIG_SCHEMA: RuntimeConfigVarDef[] = [
     group: "llm",
     label: "Modelo Anthropic (ANTHROPIC_MODEL)",
     description: "Identificador del modelo Claude a invocar.",
+    help: "Ejemplo: claude-sonnet-4-20250514 o claude-3-7-sonnet-latest.",
     secret: false,
     placeholder: "claude-sonnet-4-20250514",
   },
@@ -114,6 +126,7 @@ export const RUNTIME_CONFIG_SCHEMA: RuntimeConfigVarDef[] = [
     group: "llm",
     label: "Google Gemini API Key",
     description: "Clave de Google Gemini para el asistente de borradores IA (cifrada AES-256-GCM).",
+    help: "Clave de Google AI Studio / Vertex para usar Gemini en los borradores de documentación de /studio.",
     secret: true,
     placeholder: "AIza... (vacío = conservar actual)",
   },
@@ -122,6 +135,7 @@ export const RUNTIME_CONFIG_SCHEMA: RuntimeConfigVarDef[] = [
     group: "llm",
     label: "Modelo Gemini (GEMINI_MODEL)",
     description: "Identificador del modelo Gemini a invocar.",
+    help: "Ejemplo: gemini-2.5-flash (rápido) o gemini-2.5-pro (análisis profundo).",
     secret: false,
     placeholder: "gemini-2.5-flash",
   },
@@ -131,6 +145,7 @@ export const RUNTIME_CONFIG_SCHEMA: RuntimeConfigVarDef[] = [
     group: "browser",
     label: "Endpoint WebSocket Playwright (agent-browser)",
     description: "URL ws:// del sidecar opcional de capturas reproducibles (--profile screenshots).",
+    help: "Valor por defecto en Docker Compose: ws://agent-browser:9222/playwright. Para encender el sidecar ejecuta: `docker compose --profile screenshots up -d --build agent-browser`. Luego úsalo desde /studio → Manuales → Capturar pantallas.",
     secret: false,
     placeholder: "ws://agent-browser:9222/playwright",
     urlSchemes: ["ws:", "wss:"],
@@ -139,10 +154,11 @@ export const RUNTIME_CONFIG_SCHEMA: RuntimeConfigVarDef[] = [
   {
     key: "ROS_OTLP_ENDPOINT",
     group: "observability",
-    label: "Endpoint OTLP/HTTP (ROS_OTLP_ENDPOINT)",
-    description: "Colector OpenTelemetry opcional para exportar telemetría del agente.",
+    label: "Endpoint OTLP/HTTP Logs (ROS_OTLP_ENDPOINT)",
+    description: "Colector OpenTelemetry opcional para exportar logs/eventos OTLP/HTTP JSON (resourceLogs).",
+    help: "agent/telemetry.py exporta cada evento en formato OTLP/HTTP JSON (`resourceLogs`) por POST. Usa la ruta `/v1/logs` de tu colector (OpenTelemetry Collector, Grafana Alloy, SigNoz, HyperDX): ej. http://host.docker.internal:4318/v1/logs (desde Docker) o http://127.0.0.1:4318/v1/logs (desde el host).",
     secret: false,
-    placeholder: "http://host.docker.internal:4318/v1/traces",
+    placeholder: "http://host.docker.internal:4318/v1/logs",
     urlSchemes: ["http:", "https:"],
   },
 ];
@@ -168,6 +184,7 @@ export interface PublicSettingItem {
   group: ConfigGroup;
   label: string;
   description: string;
+  help: string;
   secret: boolean;
   placeholder: string;
   configured: boolean;
@@ -367,92 +384,34 @@ export function getPublicSettingsView(dataDir: string): {
 } {
   const stored = readStoredConfig(dataDir);
   const items: PublicSettingItem[] = RUNTIME_CONFIG_SCHEMA.map((def) => {
-    const envVal = (process.env[def.key] || "").trim();
-    if (def.secret) {
-      const uiSec = stored.secrets[def.key];
-      if (uiSec && uiSec.ct) {
-        return {
-          key: def.key,
-          group: def.group,
-          label: def.label,
-          description: def.description,
-          secret: true,
-          placeholder: def.placeholder,
-          configured: true,
-          source: "ui",
-          value: null,
-          masked: uiSec.masked || "••••",
-        };
-      }
-      if (envVal) {
-        return {
-          key: def.key,
-          group: def.group,
-          label: def.label,
-          description: def.description,
-          secret: true,
-          placeholder: def.placeholder,
-          configured: true,
-          source: "env",
-          value: null,
-          masked: maskSecret(envVal),
-        };
-      }
-      return {
-        key: def.key,
-        group: def.group,
-        label: def.label,
-        description: def.description,
-        secret: true,
-        placeholder: def.placeholder,
-        configured: false,
-        source: "none",
-        value: null,
-        masked: null,
-      };
-    }
-
-    const uiVal = (stored.values[def.key] || "").trim();
-    if (uiVal) {
-      return {
-        key: def.key,
-        group: def.group,
-        label: def.label,
-        description: def.description,
-        secret: false,
-        placeholder: def.placeholder,
-        configured: true,
-        source: "ui",
-        value: uiVal,
-        masked: null,
-      };
-    }
-    if (envVal) {
-      return {
-        key: def.key,
-        group: def.group,
-        label: def.label,
-        description: def.description,
-        secret: false,
-        placeholder: def.placeholder,
-        configured: true,
-        source: "env",
-        value: envVal,
-        masked: null,
-      };
-    }
-    return {
+    const base = {
       key: def.key,
       group: def.group,
       label: def.label,
       description: def.description,
-      secret: false,
+      help: def.help,
       placeholder: def.placeholder,
-      configured: false,
-      source: "none",
-      value: "",
-      masked: null,
     };
+    const envVal = (process.env[def.key] || "").trim();
+    if (def.secret) {
+      const uiSec = stored.secrets[def.key];
+      if (uiSec && uiSec.ct) {
+        return { ...base, secret: true, configured: true, source: "ui", value: null, masked: uiSec.masked || "••••" };
+      }
+      if (envVal) {
+        return { ...base, secret: true, configured: true, source: "env", value: null, masked: maskSecret(envVal) };
+      }
+      return { ...base, secret: true, configured: false, source: "none", value: null, masked: null };
+    }
+
+    const uiVal = (stored.values[def.key] || "").trim();
+    if (uiVal) {
+      return { ...base, secret: false, configured: true, source: "ui", value: uiVal, masked: null };
+    }
+    if (envVal) {
+      return { ...base, secret: false, configured: true, source: "env", value: envVal, masked: null };
+    }
+    return { ...base, secret: false, configured: false, source: "none", value: "", masked: null };
   });
 
   return {
@@ -590,19 +549,46 @@ export async function testRuntimeConnection(
         headers.Authorization = `Bearer ${env.PREFLIGHT_TOKEN}`;
         headers["X-API-Key"] = env.PREFLIGHT_TOKEN;
       }
-      const asset = encodeURIComponent(env.ROS_PROJECT_ID || "resident-agent-os");
+      const assetRaw = env.ROS_PROJECT_ID || "resident-agent-os";
+      const asset = encodeURIComponent(assetRaw);
       const res = await fetch(`${base}/api/preflight?asset=${asset}`, {
         headers,
         signal: AbortSignal.timeout(5000),
       });
+      if (!res.ok) {
+        return {
+          ok: false,
+          target,
+          status: `ERROR HTTP ${res.status}`,
+          latency_ms: Date.now() - t0,
+          detail: `Centinela respondió HTTP ${res.status} (revisa PREFLIGHT_URL / PREFLIGHT_TOKEN)`,
+        };
+      }
+      let detail = `Centinela respondió correctamente en ${base}/api/preflight`;
+      let status = `HTTP ${res.status}`;
+      try {
+        const body = (await res.json()) as {
+          known_asset?: boolean;
+          asset?: string;
+          last_audit?: string | null;
+          engines_seen?: string[];
+        };
+        if (body.known_asset === true) {
+          const engines = Array.isArray(body.engines_seen) && body.engines_seen.length ? body.engines_seen.join(", ") : "sin motores registrados";
+          detail = `Activo reconocido en Centinela: ${body.asset || assetRaw} (último escaneo: ${body.last_audit || "desconocido"}; motores: ${engines}).`;
+        } else if (body.known_asset === false) {
+          status = `HTTP ${res.status} · ACTIVO NO REGISTRADO`;
+          detail = `Conexión OK con ${base}/api/preflight, pero Centinela no conoce el activo "${assetRaw}". Usa el nombre exacto del inventario (ej. GitLab/<grupo>/<proyecto>@<rama>).`;
+        }
+      } catch (parseErr) {
+        console.debug(`[runtimeConfig] Non-JSON preflight response from ${base}:`, parseErr);
+      }
       return {
-        ok: res.ok,
+        ok: true,
         target,
-        status: res.ok ? `HTTP ${res.status}` : `ERROR HTTP ${res.status}`,
+        status,
         latency_ms: Date.now() - t0,
-        detail: res.ok
-          ? `Centinela respondió correctamente en ${base}/api/preflight`
-          : `Centinela respondió HTTP ${res.status} (revisa PREFLIGHT_URL / PREFLIGHT_TOKEN)`,
+        detail,
       };
     }
 

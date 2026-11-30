@@ -39,10 +39,13 @@ def cache_key(query_text: str) -> str:
 
 class SemanticCache:
     def __init__(self, host: Optional[str] = None, port: Optional[int] = None, threshold: float = 0.90, db: Optional[int] = None) -> None:
-        host = host or os.getenv("VALKEY_HOST", "localhost")
-        port = port if port is not None else int(os.getenv("VALKEY_PORT", "6379"))
+        from agent.env import resolve_valkey_connection
+
+        cfg = resolve_valkey_connection()
+        host = host or str(cfg["host"])
+        port = port if port is not None else int(cfg["port"])
         try:
-            self.client = redis.Redis(host=host, port=port, db=db if db is not None else int(os.getenv("VALKEY_DB", "0")),
+            self.client = redis.Redis(host=host, port=port, db=db if db is not None else int(cfg["db"]),
                                       decode_responses=True, socket_connect_timeout=2)
             self.client.ping()
         except redis.exceptions.ConnectionError as e:

@@ -8,6 +8,7 @@ interface PublicSettingItem {
   group: "centinela" | "llm" | "browser" | "observability";
   label: string;
   description: string;
+  help?: string;
   secret: boolean;
   placeholder: string;
   configured: boolean;
@@ -35,18 +36,34 @@ const GROUPS: Array<{
   id: PublicSettingItem["group"];
   title: string;
   subtitle: string;
+  guideTitle: string;
+  guideSteps: string[];
+  guideCommand?: string;
   tests: Array<{ id: string; label: string }>;
 }> = [
   {
     id: "centinela",
     title: "🛡️ Centinela AI / Preflight",
     subtitle: "Conecta /audit con tu instancia corporativa de Centinela para enriquecer hallazgos locales.",
+    guideTitle: "Cómo conectar con Centinela AI (Preflight)",
+    guideSteps: [
+      "PREFLIGHT_URL: coloca solo la URL base de Centinela sin '/api/preflight' (ej. https://centinela.tu-dominio o http://host.docker.internal:8302 si corre en tu mismo host Docker).",
+      "PREFLIGHT_TOKEN: credencial Bearer aceptada por GET /api/preflight (token de servicio o token de sesión). Si tu instancia corre sin autenticación, déjalo vacío.",
+      "ROS_PROJECT_ID: usa el asset_name del inventario de Centinela (ej. GitLab/<grupo>/<proyecto>@<rama> o el prefijo sin @rama). Si el proyecto aún no está en GitLab, sirve para aislar la memoria local.",
+      "Pulsa «Guardar cambios» y luego «⚡ Probar conexión con Centinela»: verás si el activo fue reconocido (known_asset=true) y qué motores lo han auditado.",
+    ],
     tests: [{ id: "centinela", label: "⚡ Probar conexión con Centinela" }],
   },
   {
     id: "llm",
     title: "🤖 Proveedores LLM (Fase 3 · Borrador asistido por IA)",
-    subtitle: "Configura uno o varios proveedores para habilitar «Redactar borrador con LLM» en /studio. Las API keys se cifran con AES-256-GCM y nunca vuelven al navegador.",
+    subtitle: "Configura uno o varios proveedores para habilitar «Redactar borrador con LLM» y la generación asistida en lote en /studio.",
+    guideTitle: "Cómo habilitar borradores asistidos por IA en /studio",
+    guideSteps: [
+      "Sin LLM configurado, /studio igual funciona al 100% en modo determinista (generación de .docx, hojas PQA, prompts copiables y paquetes de metodología basados en el repositorio).",
+      "Para borradores locales sin salir de tu red: levanta Ollama en tu equipo y define OLLAMA_HOST=http://host.docker.internal:11434 + OLLAMA_MODEL=qwen2.5-coder:14b.",
+      "Para proveedores en la nube o proxy corporativo (LiteLLM/vLLM/OpenAI/Anthropic/Gemini): pega la API key y guarda; se cifra en disco con AES-256-GCM (permisos 0600) y nunca regresa al navegador.",
+    ],
     tests: [
       { id: "openai_compatible", label: "⚡ Probar OpenAI / Compatible" },
       { id: "ollama", label: "⚡ Probar Ollama" },
@@ -58,12 +75,26 @@ const GROUPS: Array<{
     id: "browser",
     title: "📸 Sidecar de Capturas (Playwright)",
     subtitle: "Endpoint WebSocket del contenedor opcional agent-browser (--profile screenshots).",
+    guideTitle: "Cómo activar y usar Playwright (capturas de manuales)",
+    guideSteps: [
+      "Por defecto resident-ui arranca ligero sin Chromium. Para habilitar capturas automáticas de pantalla levanta el sidecar opcional con el comando de abajo.",
+      "Deja PLAYWRIGHT_WS_ENDPOINT en ws://agent-browser:9222/playwright (o ws://127.0.0.1:9222/playwright si corres fuera de Docker) y pulsa «⚡ Probar sidecar Playwright» hasta ver CONECTADO.",
+      "Ve a /studio → pestaña Manuales → «Capturar pantallas (Playwright)»: ingresa la URL de tu aplicación (si corre en tu PC fuera de Docker usa http://host.docker.internal:<puerto>) y un guion JSON de pasos.",
+    ],
+    guideCommand: "docker compose --profile screenshots up -d --build agent-browser",
     tests: [{ id: "playwright", label: "⚡ Probar sidecar Playwright" }],
   },
   {
     id: "observability",
-    title: "📡 Observabilidad y Telemetría",
-    subtitle: "Exportador OTLP/HTTP opcional para enviar trazas a tu colector OpenTelemetry.",
+    title: "📡 Observabilidad y Telemetría (OTLP/HTTP)",
+    subtitle: "Exportador OTLP/HTTP opcional para enviar eventos de telemetría (resourceLogs) a tu colector OpenTelemetry.",
+    guideTitle: "Cómo activar y usar el exportador OTLP",
+    guideSteps: [
+      "Además del registro local encadenado con SHA-256 (.agent/telemetry/events.jsonl), agent/telemetry.py puede reenviar cada evento por HTTP POST en formato OTLP/HTTP JSON (resourceLogs).",
+      "Apunta ROS_OTLP_ENDPOINT al receptor OTLP/HTTP de logs de tu colector (OpenTelemetry Collector, Grafana Alloy, SigNoz o HyperDX): normalmente puerto 4318 y ruta /v1/logs.",
+      "Desde resident-ui (Docker) usa http://host.docker.internal:4318/v1/logs; desde CLI Python en tu equipo usa http://127.0.0.1:4318/v1/logs. Luego pulsa «⚡ Probar colector OTLP».",
+    ],
+    guideCommand: "docker run -d --name otel-collector -p 4318:4318 otel/opentelemetry-collector-contrib:latest",
     tests: [{ id: "otlp", label: "⚡ Probar colector OTLP" }],
   },
 ];
@@ -306,6 +337,36 @@ export default function SettingsPanel() {
                   </div>
                 </div>
 
+                {/* Guía rápida desplegable por sección */}
+                <details className="bg-zinc-950/70 border border-zinc-800 rounded-lg px-3.5 py-2.5 text-xs">
+                  <summary className="cursor-pointer font-mono text-cyan-300 hover:text-cyan-200 select-none">
+                    📖 {group.guideTitle}
+                  </summary>
+                  <div className="mt-2.5 space-y-2 text-zinc-300 leading-relaxed">
+                    <ol className="list-decimal list-inside space-y-1.5 text-[11px]">
+                      {group.guideSteps.map((step, idx) => (
+                        <li key={idx}>{step}</li>
+                      ))}
+                    </ol>
+                    {group.guideCommand && (
+                      <div className="mt-2 bg-zinc-900 border border-zinc-700 rounded p-2 font-mono text-[11px] text-green-300 flex items-center justify-between gap-2">
+                        <code className="overflow-x-auto">{group.guideCommand}</code>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (typeof navigator !== "undefined" && navigator.clipboard) {
+                              void navigator.clipboard.writeText(group.guideCommand || "");
+                            }
+                          }}
+                          className="shrink-0 px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-[10px] text-zinc-200 cursor-pointer"
+                        >
+                          Copiar
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </details>
+
                 {/* Resultados de pruebas de conexión del grupo */}
                 {group.tests.some((t) => testResults[t.id]) && (
                   <div className="space-y-2">
@@ -338,7 +399,10 @@ export default function SettingsPanel() {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <div className="font-bold text-zinc-100">{item.label}</div>
+                          <div className="flex items-center gap-1.5">
+                            <div className="font-bold text-zinc-100">{item.label}</div>
+                            {item.help && <HelpTooltip title={item.label} text={item.help} />}
+                          </div>
                           <div className="text-[10px] text-zinc-500">{item.key}</div>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">

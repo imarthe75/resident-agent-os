@@ -14,13 +14,16 @@ logger = logging.getLogger(__name__)
 
 
 def _build_dsn() -> str:
-    """Build PostgreSQL DSN from environment variables."""
+    """Build PostgreSQL DSN from environment variables (auto-loading `.env` and honoring `POSTGRES_HOST_PORT` on localhost)."""
+    from agent.env import resolve_pg_connection
+
+    cfg = resolve_pg_connection()
     return (
-        f"dbname={os.getenv('POSTGRES_DB', 'db_resident_knowledge')} "
-        f"user={os.getenv('POSTGRES_USER', 'admin')} "
-        f"password={os.getenv('POSTGRES_PASSWORD', '')} "
-        f"host={os.getenv('POSTGRES_HOST', 'localhost')} "
-        f"port={os.getenv('POSTGRES_PORT', '5432')}"
+        f"dbname={cfg['database']} "
+        f"user={cfg['user']} "
+        f"password={cfg['password']} "
+        f"host={cfg['host']} "
+        f"port={cfg['port']}"
     )
 
 
