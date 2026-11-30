@@ -14,6 +14,52 @@ const fs = require("fs");
 const path = require("path");
 
 const SERVICE_NAME = "resident-agent-os";
+const CHAIN_GENESIS = "GENESIS";
+const HASH_HEX_RE = /^[0-9a-f]{64}$/;
+
+function normalizeForHash(value) {
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map(normalizeForHash);
+  const out = {};
+  for (const key of Object.keys(value).sort()) {
+    if (value[key] !== undefined) out[key] = normalizeForHash(value[key]);
+  }
+  return out;
+}
+
+function canonicalizeForHash(record) {
+  const stripped = {};
+  for (const key of Object.keys(record).sort()) {
+    if (key === "prev_hash" || key === "entry_hash" || record[key] === undefined) continue;
+    stripped[key] = normalizeForHash(record[key]);
+  }
+  return JSON.stringify(stripped);
+}
+
+function computeEntryHash(prevHash, record) {
+  return crypto
+    .createHash("sha256")
+    .update(`${prevHash}\n${canonicalizeForHash(record)}`, "utf-8")
+    .digest("hex");
+}
+
+function readLastEntryHash(targetPath) {
+  if (!fs.existsSync(targetPath)) return CHAIN_GENESIS;
+  try {
+    const lines = fs
+      .readFileSync(targetPath, "utf-8")
+      .split("\n")
+      .filter((l) => l.trim().length > 0);
+    if (!lines.length) return CHAIN_GENESIS;
+    const last = JSON.parse(lines[lines.length - 1]);
+    if (last && typeof last.entry_hash === "string" && HASH_HEX_RE.test(last.entry_hash)) {
+      return last.entry_hash;
+    }
+  } catch (e) {
+    process.stderr.write(`[telemetry-lib] Failed reading last entry_hash from ${targetPath}: ${e.message}\n`);
+  }
+  return CHAIN_GENESIS;
+}
 
 function resolveAgentDir() {
   if (process.env.AGENT_DIR) return path.resolve(process.env.AGENT_DIR);
@@ -148,6 +194,9 @@ function appendEvent(agentDir, fields) {
   const target = resolveTelemetryPath(agentDir);
   try {
     fs.mkdirSync(path.dirname(target), { recursive: true });
+    const prevHash = readLastEntryHash(target);
+    record.prev_hash = prevHash;
+    record.entry_hash = computeEntryHash(prevHash, record);
     fs.appendFileSync(target, JSON.stringify(record) + "\n", "utf-8");
     return record;
   } catch (e) {
@@ -229,4 +278,7 @@ module.exports = {
   appendEvent,
   readEvents,
   summarizeEvents,
+  CHAIN_GENESIS,
+  computeEntryHash,
+  readLastEntryHash,
 };

@@ -50,6 +50,16 @@ export default function DebugPanel() {
   const { summary, heuristics, evaluation, readiness, events, fetchReadiness } = useAgentStore();
   const [doctor, setDoctor] = useState<DoctorPayload | null>(null);
   const [routing, setRouting] = useState<RoutingPayload | null>(null);
+  const [chainReport, setChainReport] = useState<{
+    status: string;
+    valid: boolean;
+    total_lines: number;
+    chained_events: number;
+    legacy_unchained: number;
+    head_hash: string | null;
+    broken_lines: Array<{ line: number; reason: string }>;
+  } | null>(null);
+  const [verifyingChain, setVerifyingChain] = useState<boolean>(false);
   const [quickOpRunning, setQuickOpRunning] = useState<string | null>(null);
   const [quickOpResult, setQuickOpResult] = useState<{
     label: string;
@@ -107,13 +117,36 @@ export default function DebugPanel() {
     }
   };
 
+  const verifyChainNow = async () => {
+    setVerifyingChain(true);
+    try {
+      const res = await fetch("/api/telemetry/verify", { cache: "no-store" });
+      if (res.ok) {
+        setChainReport(await res.json());
+      }
+    } catch (err) {
+      console.error("[DebugPanel] failed verifying telemetry hash chain:", err);
+    } finally {
+      setVerifyingChain(false);
+    }
+  };
+
   useEffect(() => {
     let cancelled = false;
-    fetchDiagnostics()
-      .then((next) => {
+    Promise.all([
+      fetchDiagnostics(),
+      fetch("/api/telemetry/verify", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch((err) => {
+          console.error("[DebugPanel] failed loading telemetry chain:", err);
+          return null;
+        }),
+    ])
+      .then(([next, chain]) => {
         if (cancelled) return;
         if (next.doctor) setDoctor(next.doctor);
         if (next.routing) setRouting(next.routing);
+        if (chain) setChainReport(chain);
       })
       .catch((err) => {
         console.error("[DebugPanel] failed loading doctor/routing:", err);
@@ -223,6 +256,72 @@ export default function DebugPanel() {
                 <div className="text-[10px] opacity-80 truncate">{readiness.dependencies.postgres.error}</div>
               )}
             </div>
+          </div>
+        )}
+      </div>
+
+      {/* Integridad de Telemetría (Hash Encadenado SHA-256) */}
+      <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-bold text-zinc-200 tracking-wide uppercase">
+              🔗 Integridad de Telemetría (Hash Encadenado SHA-256)
+            </h2>
+            <HelpTooltip
+              title="Bitácora tamper-evident (estilo blockchain)"
+              text="Cada nuevo evento en .agent/telemetry/events.jsonl enlaza su prev_hash con el entry_hash SHA-256 del evento anterior (compatible entre Python, hooks Node y resident-ui). Si alguien edita, borra o inyecta una línea, la verificación marca ALTERADA indicando el número de línea exacto."
+            />
+          </div>
+          <button
+            type="button"
+            disabled={verifyingChain}
+            onClick={() => void verifyChainNow()}
+            className="text-xs font-mono px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 cursor-pointer disabled:opacity-50"
+          >
+            {verifyingChain ? "Verificando…" : "🔍 Verificar cadena SHA-256"}
+          </button>
+        </div>
+
+        {!chainReport ? (
+          <div className="text-xs font-mono text-zinc-400">Verificando cadena de telemetría…</div>
+        ) : (
+          <div className="space-y-2 font-mono text-xs">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div
+                className={`p-3 rounded-lg border ${
+                  chainReport.status === "INTEGRA"
+                    ? "border-green-800 bg-green-950/30 text-green-300"
+                    : chainReport.status === "ALTERADA"
+                      ? "border-red-800 bg-red-950/40 text-red-200"
+                      : "border-zinc-800 bg-zinc-950 text-zinc-300"
+                }`}
+              >
+                <div className="text-[10px] uppercase opacity-80">Estado de cadena</div>
+                <div className="font-bold mt-1">{chainReport.status}</div>
+              </div>
+              <div className="p-3 rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-200">
+                <div className="text-[10px] uppercase text-zinc-400">Eventos encadenados</div>
+                <div className="font-bold mt-1">{chainReport.chained_events} / {chainReport.total_lines}</div>
+              </div>
+              <div className="p-3 rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-200">
+                <div className="text-[10px] uppercase text-zinc-400">Eventos previos sin cadena</div>
+                <div className="font-bold mt-1">{chainReport.legacy_unchained}</div>
+              </div>
+              <div className="p-3 rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-200">
+                <div className="text-[10px] uppercase text-zinc-400">Hash cabeza (HEAD)</div>
+                <div className="font-bold mt-1 truncate" title={chainReport.head_hash || ""}>
+                  {chainReport.head_hash ? `${chainReport.head_hash.slice(0, 16)}…` : "SIN_CADENA"}
+                </div>
+              </div>
+            </div>
+            {chainReport.broken_lines.length > 0 && (
+              <div className="p-3 rounded border border-red-800 bg-red-950/40 text-red-200 space-y-1">
+                <div className="font-bold">✖ Alteraciones detectadas en la cadena:</div>
+                {chainReport.broken_lines.slice(0, 10).map((b, i) => (
+                  <div key={i}>• Línea {b.line}: {b.reason}</div>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>

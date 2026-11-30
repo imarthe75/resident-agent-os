@@ -2,6 +2,20 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.10 (2026-11-30)
+- **Configuración segura del entorno en caliente (`/settings`, `/api/settings` · ADR-0008):**
+  - Nueva vista **`⚙️ Configuración` (`/settings`)** para administrar variables de **Centinela/Preflight** (`PREFLIGHT_URL`, `PREFLIGHT_TOKEN`, `ROS_PROJECT_ID`), **proveedores LLM** (`ROS_LLM_*`, `OPENAI_API_KEY`, `OLLAMA_*`, `ANTHROPIC_*`, `GEMINI_*`), **sidecar Playwright** (`PLAYWRIGHT_WS_ENDPOINT`) y **telemetría OTLP** (`ROS_OTLP_ENDPOINT`).
+  - Secretos cifrados en reposo con **AES-256-GCM** en `data/runtime-config.json` (`0600`, fuera de Git), API *write-only* que nunca devuelve valores sensibles al navegador, aplicación en caliente sin reiniciar contenedores en `/studio` y `/audit`, y botones de **«Probar conexión»** en vivo.
+- **Edición segura y explícita de documentos de gobierno en `/editor` (`PUT`/`POST /api/files` · ADR-0008):**
+  - Cada archivo muestra explícitamente si **`✎ PUEDE MODIFICARSE`** o es **`🔒 SOLO LECTURA`** (manteniendo `.agent/STATE.md`, `telemetry/` y `reviews/` protegidos por política, y detectando montajes `:ro` en disco).
+  - Desbloqueo manual «Habilitar edición», validación sintáctica de `.json`, bloqueo de secretos en texto plano, escritura atómica con **respaldos automáticos** en `data/editor-backups/` (restaurables con 1 clic) y creación de nuevos ADRs/reglas/compuertas.
+  - Protección *fail-closed* `checkWriteAuthorization`: permite `localhost`/`127.0.0.1` y exige `X-Resident-Admin-Token` (`ROS_UI_ADMIN_TOKEN`) desde hosts remotos.
+  - `docker-compose.yml` monta `./rules`, `./changes` y `./DECISIONS` en lectura/escritura manteniendo el resto del workspace en `:ro`, y expone variables opcionales `PREFLIGHT_URL`, `PREFLIGHT_TOKEN`, `ROS_PROJECT_ID`, `ROS_OTLP_ENDPOINT`, `ROS_CONFIG_SECRET` y `ROS_UI_ADMIN_TOKEN`.
+- **Telemetría y Micro-Auditoría *tamper-evident* con hash encadenado SHA-256 (ADR-0008):**
+  - Encadenamiento criptográfico interoperable (`prev_hash` + `entry_hash = SHA-256(prev_hash + "\n" + canonical_json)`) unificado en Python (`agent/telemetry.py`), hooks Node (`scripts/hooks/telemetry-lib.js`) y `resident-ui` (`src/lib/telemetryChain.ts`).
+  - Verificación en vivo vía `GET /api/telemetry/verify` y nueva tarjeta **«🔗 Integridad de Telemetría (Hash Encadenado SHA-256)»** con botón «Verificar cadena SHA-256» en `/debug` (reporta `INTEGRA`, `ALTERADA` con línea exacta, `LEGACY_SIN_CADENA` o `SIN_DATOS`).
+  - `scripts/micro_audit.py` agrega bloque `integrity` (`SHA-256`, `prev_report_hash`, `report_hash`) encadenando cada reporte con la corrida previa.
+
 ## 1.0.9 (2026-11-30)
 - **Estudio de Acciones y Generadores de Skills en `resident-ui` (Fases 1, 2 y 3 · ADR-0007):**
   - **Descubrimiento declarativo vía `ui-action.json`:** cada skill ejecutable declara sus acciones, dependencias y contratos (`skills/metodologia-entrega/ui-action.json`, `skills/manuales-usuario/ui-action.json`, `skills/theming-tokens/ui-action.json`, `skills/auditoria-codigo/ui-action.json`, `skills/consolidacion-auditorias-seguridad/ui-action.json`), funcionando igual en la base genérica y con capas organizacionales instaladas.

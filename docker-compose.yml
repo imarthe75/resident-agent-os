@@ -47,6 +47,9 @@ services:
       - /app/node_modules
       - .:/workspace:ro
       - ./.agent:/workspace/.agent
+      - ./rules:/workspace/rules
+      - ./changes:/workspace/changes
+      - ./DECISIONS:/workspace/DECISIONS
       - ./data:/workspace/data
     environment:
       - NODE_ENV=development
@@ -61,6 +64,12 @@ services:
       - POSTGRES_USER=${POSTGRES_USER:-admin}
       - POSTGRES_DB=${POSTGRES_DB:-db_resident_knowledge}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en .env}
+      - PREFLIGHT_URL=${PREFLIGHT_URL:-}
+      - PREFLIGHT_TOKEN=${PREFLIGHT_TOKEN:-}
+      - ROS_PROJECT_ID=${ROS_PROJECT_ID:-}
+      - ROS_OTLP_ENDPOINT=${ROS_OTLP_ENDPOINT:-}
+      - ROS_CONFIG_SECRET=${ROS_CONFIG_SECRET:-}
+      - ROS_UI_ADMIN_TOKEN=${ROS_UI_ADMIN_TOKEN:-}
       - ROS_LLM_BASE_URL=${ROS_LLM_BASE_URL:-}
       - ROS_LLM_API_KEY=${ROS_LLM_API_KEY:-}
       - ROS_LLM_MODEL=${ROS_LLM_MODEL:-}

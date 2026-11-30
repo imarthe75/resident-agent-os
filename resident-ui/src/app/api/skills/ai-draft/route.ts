@@ -5,8 +5,8 @@ import { executeAiDraft, inspectLlmProviders, type AiDraftRequest } from "@/lib/
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const { agentDir } = getPaths();
-  const providers = inspectLlmProviders(agentDir);
+  const { agentDir, dataDir } = getPaths();
+  const providers = inspectLlmProviders(agentDir, dataDir);
   return NextResponse.json({
     timestamp: new Date().toISOString(),
     any_configured: providers.some((p) => p.configured),

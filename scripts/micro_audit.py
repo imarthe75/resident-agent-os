@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import hashlib
 import json
 import logging
 import os
@@ -1707,7 +1708,17 @@ def run_micro_audit(
 
     preflight = query_optional_preflight(root, findings)
 
-    return {
+    prev_report_hash = "GENESIS"
+    if previous_report_path and previous_report_path.is_file():
+        try:
+            prev_raw = json.loads(previous_report_path.read_text(encoding="utf-8"))
+            prev_h = (prev_raw.get("integrity") or {}).get("report_hash") if isinstance(prev_raw, dict) else None
+            if isinstance(prev_h, str) and len(prev_h) == 64:
+                prev_report_hash = prev_h
+        except (OSError, json.JSONDecodeError) as err:
+            print(f"[micro_audit] No se pudo leer prev_report_hash de {previous_report_path}: {err}", file=sys.stderr)
+
+    report = {
         "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "repo": str(root),
         "scanned_files": scanned_files,
@@ -1740,6 +1751,14 @@ def run_micro_audit(
             "los controles fuera del árbol local se declaran explícitamente como NO_EVALUADO."
         ),
     }
+    canonical = json.dumps(report, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    report_hash = hashlib.sha256(f"{prev_report_hash}\n{canonical}".encode("utf-8")).hexdigest()
+    report["integrity"] = {
+        "algorithm": "SHA-256",
+        "prev_report_hash": prev_report_hash,
+        "report_hash": report_hash,
+    }
+    return report
 
 
 def main(argv: Optional[List[str]] = None) -> int:
