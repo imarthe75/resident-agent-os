@@ -35,6 +35,13 @@ const NAV_ITEMS = [
       "Indica qué módulo, archivo y línea incumple estándares de Seguridad, Desarrollo/BD, Accesibilidad WCAG, Documentación y Manuales, CMMI v3.0, ISO 27001 y Estándares ORG (si el kit está instalado).",
   },
   {
+    name: "⚡ Acciones y Generadores",
+    path: "/studio",
+    helpTitle: "Acciones y Generadores de Skills",
+    helpText:
+      "Ejecuta skills y operaciones reales desde la interfaz: entregables de metodología (.docx), manuales de usuario, temas WCAG, auditorías Excel, mapa del codebase, validación de parches y borradores asistidos por IA.",
+  },
+  {
     name: "📚 Catálogo de Capacidades",
     path: "/capabilities",
     helpTitle: "Catálogo de Capacidades",

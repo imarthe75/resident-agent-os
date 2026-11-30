@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0",
+  "skill": "auditoria-codigo",
+  "title": "Auditoría de Código sin Escáner",
+  "category": "security",
+  "kind": "code_audit",
+  "description": "Valida hallazgos.json, genera resumen ejecutivo + matriz CSV con plazos SLA y compara dos corridas de auditoría.",
+  "actions": [
+    {
+      "id": "validate_findings",
+      "label": "Validar hallazgos.json",
+      "description": "Comprueba estructura, severidades, categorías y campos obligatorios de un archivo de hallazgos.",
+      "runtime": "python",
+      "script": "scripts/auditoria.py",
+      "requires": ["python3"],
+      "outputs": ["stdout"]
+    },
+    {
+      "id": "summarize_findings",
+      "label": "Generar resumen y matriz CSV (SLA)",
+      "description": "Genera resumen.md y matriz.csv con prioridades P0–P4 y plazos de remediación calculados.",
+      "runtime": "python",
+      "script": "scripts/auditoria.py",
+      "requires": ["python3"],
+      "outputs": [".md", ".csv"]
+    },
+    {
+      "id": "compare_findings",
+      "label": "Comparar dos corridas",
+      "description": "Calcula hallazgos nuevos, persistentes y corregidos entre una corrida anterior y la actual.",
+      "runtime": "python",
+      "script": "scripts/auditoria.py",
+      "requires": ["python3"],
+      "outputs": [".md"]
+    }
+  ],
+  "ai_draft": {
+    "supported": false,
+    "output_format": "json"
+  }
+}

@@ -30,6 +30,7 @@ const ROUTES = [
   { path: "/fleet", name: "fleet", expectedText: "Monitor de Flota" },
   { path: "/gates", name: "gates", expectedText: "Compuertas y Verificadores" },
   { path: "/audit", name: "audit", expectedText: "Auditoría Local de Estándares" },
+  { path: "/studio", name: "studio", expectedText: "Acciones y Generadores de Skills" },
   { path: "/capabilities", name: "capabilities", expectedText: "Catálogo de Capacidades" },
   { path: "/editor", name: "editor", expectedText: "Archivos del Espacio" },
   { path: "/specs", name: "specs", expectedText: "Especificaciones" },
@@ -121,6 +122,7 @@ try {
   for (const route of ROUTES) {
     await page.goto(`${BASE_URL}${route.path}`, { waitUntil: "domcontentloaded", timeout: 30000 });
     await page.waitForSelector("body", { timeout: 10000 });
+    await page.evaluate(() => document.fonts?.ready).catch(() => {});
     await page.waitForTimeout(900);
 
     const lang = await page.getAttribute("html", "lang");
@@ -266,6 +268,61 @@ try {
         extra.fleetExpanded = true;
       }
       await saveShot("07-fleet");
+    }
+
+    if (route.name === "studio") {
+      // Phase 1a: Load methodology template and generate real .docx draft
+      const loadTplBtn = page.getByRole("button", { name: /Cargar plantilla \/ ejemplo/i });
+      await loadTplBtn.waitFor({ state: "visible", timeout: 15000 });
+      await loadTplBtn.click();
+      await page.waitForFunction(
+        () => {
+          const ta = document.querySelector("textarea");
+          return Boolean(ta && ta.value.includes("#"));
+        },
+        { timeout: 10000 }
+      );
+      const genDraftBtn = page.getByRole("button", { name: /Generar Borrador \(\.docx\)/i });
+      await genDraftBtn.click();
+      await page.waitForFunction(
+        () => document.body.innerText.includes("✓ COMPLETADO") && document.body.innerText.includes(".docx"),
+        { timeout: 25000 }
+      );
+      // Verify download link responds HTTP 200 with PK ZIP signature
+      const docxHref = await page.locator("a[href*='/api/artifacts/'][href$='.docx']").first().getAttribute("href");
+      if (!docxHref) throw new Error("No apareció el enlace de descarga del .docx generado en /studio");
+      const dlRes = await page.request.get(`${BASE_URL}${docxHref}`);
+      if (dlRes.status() !== 200) throw new Error(`Descarga del .docx falló con HTTP ${dlRes.status()}`);
+      const buf = await dlRes.body();
+      if (buf.subarray(0, 2).toString("utf-8") !== "PK") throw new Error("El .docx descargado no es un archivo OOXML válido");
+
+      // Phase 1b: Theme studio WCAG generation
+      await page.getByRole("button", { name: /Temas WCAG/i }).click();
+      const genThemeBtn = page.getByRole("button", { name: /Generar Tema CSS/i });
+      await genThemeBtn.waitFor({ state: "visible", timeout: 10000 });
+      await genThemeBtn.click();
+      await page.waitForFunction(
+        () => {
+          const text = document.body.innerText.toLowerCase();
+          return text.includes("reporte de contraste wcag aa") && text.includes("tema.css");
+        },
+        { timeout: 20000 }
+      );
+
+      // Phase 2: Operational check (Codebase Map)
+      await page.getByRole("button", { name: /Operación/i }).click();
+      const firstRunOpBtn = page.getByRole("button", { name: /Ejecutar ahora/i }).first();
+      await firstRunOpBtn.waitFor({ state: "visible", timeout: 10000 });
+      await firstRunOpBtn.click();
+      await page.waitForFunction(
+        () => document.body.innerText.includes("codebase-map.txt"),
+        { timeout: 20000 }
+      );
+
+      extra.studioDocxVerified = true;
+      extra.studioThemeWcagVerified = true;
+      extra.studioOpVerified = true;
+      await saveShot("09-studio-actions");
     }
 
     if (route.name === "memory") {

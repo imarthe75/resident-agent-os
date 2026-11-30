@@ -10,7 +10,8 @@ Cuando un servicio externo está apagado o un artefacto aún no existe, el panel
 - `/fleet` — **Monitor de Flota**: estado multi-repositorio de `data/fleet-status.json`.
 - `/gates` — **Compuertas y Verificadores**: ejecución y consulta de `verifiers/run.py`, filtros por estado, rutas públicas justificadas (`.agent/public-routes.txt`), compuertas de etapa (`.agent/gates/*.yml`) y salud de dependencias (`.agent/versions-policy.json` + `data/outdated-dependencies.json`).
 - `/audit` — **Auditoría Local (Micro-Centinela)**: identifica qué módulo, archivo y línea incumple estándares de Seguridad, Desarrollo/BD, Accesibilidad WCAG, Documentación y Manuales, CMMI v3.0, ISO 27001 y Estándares ORG (si el kit está instalado), con prompts copiables de corrección, herramientas externas opcionales (`semgrep`/`gitleaks`/`trivy`) y consulta opcional a `PREFLIGHT_URL`.
-- `/capabilities` — **Catálogo de Capacidades**: buscador en tiempo real de skills (`SKILL.md`), comandos slash (`commands/*.md`) y reglas por ruta (`.agent/path-rules.json`).
+- `/studio` — **Acciones y Generadores de Skills**: descubre automáticamente skills con `ui-action.json` y permite generar entregables de metodología (`.docx`), manuales de usuario (`.docx` + hoja PQA), temas con validación de contraste WCAG AA, libros Excel de auditoría, ejecutar 8 operaciones del framework (`codebase-map`, `ponytail_audit`, `review-prepare`, `sync_hosts`, `patch_validator`, etc.), preparar borradores asistidos por IA y descargar artefactos generados desde `data/generated/`.
+- `/capabilities` — **Catálogo de Capacidades**: buscador en tiempo real de skills (`SKILL.md`), comandos slash (`commands/*.md`) y reglas por ruta (`.agent/path-rules.json`), con acceso directo a `/studio` en skills ejecutables y generador de encargos IA en skills consultivas.
 - `/editor` — **Archivos del Espacio**: visor de solo lectura con Monaco Editor servido localmente desde `/vs`.
 - `/specs` — **Especificaciones y ADRs**: editor atómico de `.agent/SPECS.md`, trazabilidad con `docs/specs/*/spec.md` y registro de decisiones técnicas (`.agent/decisions.json` + `DECISIONS/*.md`).
 - `/memory` — **Memoria Semántica**: claves de Valkey y registros de PostgreSQL (`memory.agent_memory`, `memory.session_summaries`) filtrables por `project_id`.
@@ -34,6 +35,11 @@ Cuando un servicio externo está apagado o un artefacto aún no existe, el panel
 | `/api/doctor` | `GET` | Diagnóstico equivalente a `ros doctor`: runtimes, hosts de IA detectados, sincronización SSOT `.agents/` → `.claude/` y hooks configurados. |
 | `/api/routing` | `GET` | Política `.agent/model-routing.json` e inventario de subagentes (`agents/*.md`) con nivel (`fast`/`balanced`/`reasoning`) y modelo resuelto por proveedor. |
 | `/api/capabilities` | `GET` | Inventario de skills (`SKILL.md`), comandos slash (`commands/*.md`) y reglas por ruta (`.agent/path-rules.json`). |
+| `/api/skills/actions` | `GET` | Descubre skills con `ui-action.json`, estado real de dependencias, operaciones del framework e historial en `data/generated/`. |
+| `/api/skills/schema` | `GET` | Devuelve plantilla Markdown, JSON Schema, manifiesto YAML o ejemplo de una skill para precargar formularios. |
+| `/api/skills/run` | `POST` | Ejecuta de forma segura (lista blanca, sin `shell: true`) una acción de skill o una operación del framework, guarda salidas en `data/generated/` y registra telemetría. |
+| `/api/skills/ai-draft` | `GET` / `POST` | Inspecciona proveedores LLM configurados y genera encargos estructurados (`mode: "prompt"`) o borradores directos con LLM (`mode: "execute"`). |
+| `/api/artifacts/[runId]/[...file]` | `GET` | Descarga controlada anti path-traversal de artefactos generados en `data/generated/`. |
 | `/api/decisions` | `GET` | Trazabilidad de requisitos (`.agent/SPECS.md` + `docs/specs/*/spec.md`) y decisiones técnicas (`.agent/decisions.json` + `DECISIONS/*.md`). |
 
 Todas las rutas `/api/*` propagan o generan `X-Request-Id` vía `src/proxy.ts` (convención Next.js 16) y emiten logs estructurados JSON (excluyendo el probe `/api/health`). La CSP mantiene `'unsafe-eval'` **estrictamente prohibido en producción** (solo habilitado en modo desarrollo para React 19) y permite `font-src 'self' data:` y `worker-src 'self' blob:` para Monaco local.

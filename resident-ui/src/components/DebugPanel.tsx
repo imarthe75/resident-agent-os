@@ -50,6 +50,41 @@ export default function DebugPanel() {
   const { summary, heuristics, evaluation, readiness, events, fetchReadiness } = useAgentStore();
   const [doctor, setDoctor] = useState<DoctorPayload | null>(null);
   const [routing, setRouting] = useState<RoutingPayload | null>(null);
+  const [quickOpRunning, setQuickOpRunning] = useState<string | null>(null);
+  const [quickOpResult, setQuickOpResult] = useState<{
+    label: string;
+    ok: boolean;
+    output: string;
+  } | null>(null);
+
+  const runQuickOp = async (actionId: string, params: Record<string, unknown> = {}) => {
+    setQuickOpRunning(actionId);
+    try {
+      const res = await fetch("/api/skills/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "operation", action_id: actionId, params }),
+      });
+      const rec = await res.json();
+      setQuickOpResult({
+        label: rec.label || actionId,
+        ok: Boolean(rec.ok),
+        output: rec.stdout || rec.stderr || rec.error || `Exit ${rec.exit_code}`,
+      });
+      if (actionId === "sync_hosts") {
+        void loadDiagnostics();
+      }
+    } catch (err) {
+      console.error(`[DebugPanel] quick op ${actionId} failed:`, err);
+      setQuickOpResult({
+        label: actionId,
+        ok: false,
+        output: "No se pudo ejecutar la operación rápida.",
+      });
+    } finally {
+      setQuickOpRunning(null);
+    }
+  };
 
   const fetchDiagnostics = async () => {
     const [docRes, rtRes] = await Promise.all([
@@ -194,15 +229,61 @@ export default function DebugPanel() {
 
       {/* Diagnóstico del Entorno (ros doctor) */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-5 space-y-4">
-        <div className="flex items-center gap-2">
-          <h2 className="text-sm font-bold text-zinc-200 tracking-wide uppercase">
-            Diagnóstico del Entorno (ros doctor)
-          </h2>
-          <HelpTooltip
-            title="Diagnóstico del Entorno"
-            text="Equivalente visual a 'ros doctor': muestra qué herramientas están instaladas (Python, Node, Git, psql), qué asistentes de IA tienen configuración lista, si .claude/ está sincronizado y qué hooks están activos."
-          />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-bold text-zinc-200 tracking-wide uppercase">
+              Diagnóstico del Entorno (ros doctor)
+            </h2>
+            <HelpTooltip
+              title="Diagnóstico del Entorno"
+              text="Equivalente visual a 'ros doctor': muestra qué herramientas están instaladas (Python, Node, Git, psql), qué asistentes de IA tienen configuración lista, si .claude/ está sincronizado y qué hooks están activos."
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={quickOpRunning !== null}
+              onClick={() => void runQuickOp("sync_hosts", { apply: false })}
+              className="text-xs font-mono px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 cursor-pointer disabled:opacity-50"
+            >
+              {quickOpRunning === "sync_hosts" ? "Comprobando…" : "✓ Comprobar deriva SSOT"}
+            </button>
+            <button
+              type="button"
+              disabled={quickOpRunning !== null}
+              onClick={() => void runQuickOp("check_thresholds", {})}
+              className="text-xs font-mono px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 cursor-pointer disabled:opacity-50"
+            >
+              {quickOpRunning === "check_thresholds" ? "Evaluando…" : "📊 Evaluar umbrales"}
+            </button>
+          </div>
         </div>
+
+        {quickOpResult && (
+          <div
+            className={`p-3 rounded-lg border text-xs font-mono space-y-1.5 ${
+              quickOpResult.ok
+                ? "border-green-800 bg-green-950/30 text-green-200"
+                : "border-yellow-800 bg-yellow-950/30 text-yellow-200"
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-bold">
+                {quickOpResult.ok ? "✓" : "⚠"} {quickOpResult.label}
+              </span>
+              <button
+                type="button"
+                onClick={() => setQuickOpResult(null)}
+                className="text-zinc-400 hover:text-zinc-200 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <pre className="whitespace-pre-wrap text-[11px] max-h-48 overflow-y-auto text-zinc-200">
+              {quickOpResult.output}
+            </pre>
+          </div>
+        )}
 
         {!doctor ? (
           <div className="text-xs font-mono text-zinc-400">Cargando diagnóstico desde /api/doctor…</div>
