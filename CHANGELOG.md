@@ -2,6 +2,12 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.13 (2026-11-30)
+- **Exclusión del kit de agente en auditorías de proyectos consumidores (`verifiers/checks.py`, `scripts/micro_audit.py`):**
+  - Se excluyen `.agents/`, `.claude/`, `.agent/`, `.cursor/`, `.opencode/`, `.gemini/`, `.codex/` y, en proyectos consumidores (no el propio `resident-agent-os`), las carpetas/archivos instalados del kit (`skills/`, `verifiers/`, `agent/`, `memory/`, `resident-ui/`, `agents/`, `commands/`, `hooks/`, `rules/`, `sql/agent_memory.sql`) para evitar falsos positivos y módulos fantasma (`agents`, `claude`, `agent`) en `/audit`.
+  - Se corrige el bug de `.lstrip("./")` en `infer_module()`/`_make_finding()` usando `_strip_dot_slash()`, preservando directorios ocultos y agrupando archivos de `.agent/` y `AGENTS.md` bajo `Repositorio / Gobierno`.
+  - Nueva prueba de regresión `test_consumer_project_excludes_installed_agent_kit_modules` en `tests/test_micro_audit.py`.
+
 ## 1.0.12 (2026-11-30)
 Ideas tomadas de NVIDIA auto-ontology (Apache-2.0): se leyó su diseño y se escribió código propio; no se copió nada.
 - **Hook `loop-guard`** (`scripts/hooks/loop-guard.js`, registrado en `.claude/settings.json` y `hooks/hooks.json`): detiene el cuarto intento del mismo comando Bash que falló tres veces seguidas. Avisa una vez y deja pasar el siguiente intento idéntico (una guarda que no se puede pasar convierte una falsa alarma en un callejón sin salida); un éxito reinicia la cuenta. `ROS_LOOP_GUARD=0` la apaga, `ROS_LOOP_MAX_FAILS` fija el umbral.

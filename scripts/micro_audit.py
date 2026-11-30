@@ -62,6 +62,13 @@ SKIP_DIRS = {
     "coverage",
     ".cache",
     ".pytest_cache",
+    ".agents",
+    ".claude",
+    ".agent",
+    ".cursor",
+    ".opencode",
+    ".gemini",
+    ".codex",
 }
 
 DOC_OR_TEST_PREFIXES = (
@@ -348,11 +355,21 @@ def mask_snippet(line: str) -> str:
     return masked[:220]
 
 
+def _strip_dot_slash(rel_path: str) -> str:
+    """Quita prefijos `./` y `/` iniciales sin mutilar directorios con punto (`.agent/`, `.agents/`, `.claude/`)."""
+    norm = rel_path.replace("\\", "/")
+    while norm.startswith("./"):
+        norm = norm[2:]
+    return norm.lstrip("/")
+
+
 def infer_module(rel_path: Optional[str]) -> str:
     """Agrupa un archivo por el módulo o capa del desarrollo al que pertenece."""
     if not rel_path:
         return "Repositorio / Gobierno"
-    clean = rel_path.replace("\\", "/").lstrip("./")
+    clean = _strip_dot_slash(rel_path)
+    if clean.startswith(".agent/") or clean in ("AGENTS.md", "CLAUDE.md", "GEMINI.md"):
+        return "Repositorio / Gobierno"
     parts = [p for p in clean.split("/") if p]
     if len(parts) <= 1:
         return "Raíz / Configuración"
@@ -364,7 +381,7 @@ def infer_module(rel_path: Optional[str]) -> str:
 
 
 def _is_doc_or_test(rel_path: str) -> bool:
-    norm = rel_path.replace("\\", "/").lstrip("./")
+    norm = _strip_dot_slash(rel_path)
     if norm.startswith(DOC_OR_TEST_PREFIXES):
         return True
     lower = norm.lower()
@@ -379,10 +396,19 @@ def _is_doc_or_test(rel_path: str) -> bool:
 
 def _walk_source_files(root: Path) -> List[Path]:
     out: List[Path] = []
+    kit_top = vchecks.kit_skip_top_dirs(root)
+    self_repo = vchecks.is_framework_self_repo(root)
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+        cur = Path(dirpath)
+        if cur == root and kit_top:
+            dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and d not in kit_top)
+        else:
+            dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
         for fn in sorted(filenames):
-            out.append(Path(dirpath) / fn)
+            p = cur / fn
+            if not self_repo and vchecks.is_kit_excluded_rel(root, p.relative_to(root).as_posix()):
+                continue
+            out.append(p)
     return out
 
 
@@ -399,7 +425,7 @@ def _make_finding(
     remediation: str,
     source: str,
 ) -> Dict[str, Any]:
-    norm_file = file_path.replace("\\", "/").lstrip("./") if file_path else None
+    norm_file = _strip_dot_slash(file_path) if file_path else None
     sev = severity.upper()
     if sev not in SEVERITY_ORDER:
         sev = "MEDIA"

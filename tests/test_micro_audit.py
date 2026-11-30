@@ -170,3 +170,34 @@ def test_micro_audit_checks_documentation_manuals_and_org_when_installed(tmp_pat
     assert "ORG-MET-6CAMPOS" in rules
     assert "ORG-MET-CRITERIO-SUBJETIVO" in rules
 
+
+def test_consumer_project_excludes_installed_agent_kit_modules(tmp_path: Path):
+    """Un proyecto consumidor con el kit instalado no debe generar hallazgos ni módulos fantasma en .agents/.claude/.agent/skills/sql/agent_memory.sql."""
+    # Código real del proyecto
+    app_file = tmp_path / "src" / "starters" / "app.py"
+    app_file.parent.mkdir(parents=True)
+    app_file.write_text("def run(x):\n    return eval(x)\n", encoding="utf-8")
+
+    # Kit instalado junto al proyecto (con pyproject.toml del kit, .agents/, .claude/, .agent/, skills/, sql/agent_memory.sql)
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "resident-agent-os"\nversion = "1.0.12"\n', encoding="utf-8")
+    (tmp_path / "AGENTS.md").write_text("# Kit\n", encoding="utf-8")
+    for base in (".agents/skills/demo", ".claude/skills/demo", "skills/demo"):
+        p = tmp_path / base / "scripts" / "tool.js"
+        p.parent.mkdir(parents=True)
+        (tmp_path / base / "SKILL.md").write_text("# skill\n", encoding="utf-8")
+        p.write_text("try { run(); } catch (e) {}\n", encoding="utf-8")
+    (tmp_path / ".agent").mkdir(parents=True)
+    (tmp_path / ".agent" / "SPECS.md").write_text("# Specs del kit\n", encoding="utf-8")
+    (tmp_path / "sql").mkdir(parents=True)
+    (tmp_path / "sql" / "agent_memory.sql").write_text("CREATE TABLE lessons (id uuid PRIMARY KEY, content text);\n", encoding="utf-8")
+
+    rep = run_micro_audit(tmp_path, with_network=False, with_tools=False)
+    modules = {f["module"] for f in rep["findings"]}
+    files = {f["file"] for f in rep["findings"] if f["file"]}
+
+    assert "src/starters" in modules
+    for forbidden in ("agents", ".agents", "claude", ".claude", "agent", ".agent", "skills", "sql"):
+        assert forbidden not in modules, f"módulo del kit filtrado inesperadamente: {forbidden} (hallazgos={rep['findings']})"
+    assert not any(fp.startswith((".agents/", ".claude/", "skills/", "sql/agent_memory.sql")) for fp in files)
+
+
