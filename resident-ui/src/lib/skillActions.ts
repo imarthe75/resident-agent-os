@@ -273,7 +273,7 @@ function resolveSkillsBaseDirs(workspaceRoot: string): string[] {
   return found;
 }
 
-function resolveSkillDir(workspaceRoot: string, skillName: string): string | null {
+export function resolveSkillDir(workspaceRoot: string, skillName: string): string | null {
   for (const base of resolveSkillsBaseDirs(workspaceRoot)) {
     const candidate = path.join(base, skillName);
     if (fs.existsSync(path.join(candidate, "ui-action.json"))) {
@@ -968,12 +968,14 @@ function getMimeType(filePath: string): string {
       return "application/json; charset=utf-8";
     case ".png":
       return "image/png";
+    case ".zip":
+      return "application/zip";
     default:
       return "application/octet-stream";
   }
 }
 
-function collectGeneratedFiles(runDir: string, runId: string): GeneratedFileMeta[] {
+export function collectGeneratedFiles(runDir: string, runId: string): GeneratedFileMeta[] {
   if (!fs.existsSync(runDir)) return [];
   const out: GeneratedFileMeta[] = [];
   const walk = (dir: string) => {
@@ -1037,7 +1039,7 @@ export function parseContrastMarkdown(md: string): ContrastRow[] {
   return rows;
 }
 
-function recordSkillTelemetry(agentDir: string, record: SkillRunRecord): void {
+export function recordSkillTelemetry(agentDir: string, record: SkillRunRecord): void {
   appendChainedTelemetryEvent(agentDir, {
     timestamp: record.created_at,
     service: "resident-ui",
@@ -1058,7 +1060,7 @@ function recordSkillTelemetry(agentDir: string, record: SkillRunRecord): void {
   });
 }
 
-function persistRunRecord(runDir: string, record: SkillRunRecord): void {
+export function persistRunRecord(runDir: string, record: SkillRunRecord): void {
   try {
     fs.mkdirSync(runDir, { recursive: true });
     // Store lightweight run metadata (omit duplicate inline preview_text in index)
@@ -1140,7 +1142,7 @@ function safeSlug(raw: string, fallback: string): string {
   return cleaned || fallback;
 }
 
-function makeRunId(prefix: string): string {
+export function makeRunId(prefix: string): string {
   const ts = new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 14);
   const rand = crypto.randomBytes(3).toString("hex");
   return `${safeSlug(prefix, "run").slice(0, 24)}_${ts}_${rand}`;
@@ -1188,7 +1190,7 @@ function spawnScript(
   });
 }
 
-function spawnScriptAsync(
+export function spawnScriptAsync(
   runtime: "node_esm" | "node_cjs" | "python",
   scriptAbs: string,
   args: string[],
@@ -1358,7 +1360,7 @@ export async function runSkillOrOpActionAsync(
   return record;
 }
 
-function buildErrorRecord(
+export function buildErrorRecord(
   runId: string,
   kind: "skill" | "operation",
   skill: string,

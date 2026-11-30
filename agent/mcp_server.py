@@ -23,7 +23,10 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from agent.env import load_dotenv_if_present  # noqa: E402
 from agent.review_prepare import prepare_review, relocate_finding  # noqa: E402
+
+load_dotenv_if_present([Path.cwd(), ROOT])
 from agent.telemetry import (  # noqa: E402
     DEFAULT_TELEMETRY_REL,
     DEFAULT_THRESHOLDS_REL,

@@ -1,16 +1,21 @@
 # Infraestructura local del Agente Residente: memoria de corto plazo (Valkey), memoria de largo plazo (PostgreSQL + pgvector) y el panel.
 # Las versiones se resuelven con `python scripts/latest_versions.py` y se fijan aquí (nunca `latest`); `python verifiers/run.py --only versions_current`
 # avisa cuando se quedan atrás. Los datos viven en ./data (relativo al host) y sobreviven a `docker compose down -v`.
-# Variables obligatorias en .env (sin valores por omisión): POSTGRES_PASSWORD.
+# Variables en .env (ver .env.example): POSTGRES_PASSWORD (obligatoria), POSTGRES_HOST_PORT (default 5432; usa ej. 55432 si ya tienes otro PostgreSQL),
+# VALKEY_HOST_PORT (default 6379), ROS_UI_PORT (default 3000).
 services:
   agent-cache:
     image: valkey/valkey:9.2
-    container_name: agent-cache
     ports:
-      - "127.0.0.1:6379:6379"
+      - "127.0.0.1:${VALKEY_HOST_PORT:-6379}:6379"
     volumes:
       - ./data/valkey:/data
     command: valkey-server --save 60 1 --loglevel notice
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 15
     restart: unless-stopped
     deploy:
       resources:
@@ -19,16 +24,20 @@ services:
 
   agent-db:
     image: pgvector/pgvector:pg19
-    container_name: agent-db
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-admin}
       POSTGRES_DB: ${POSTGRES_DB:-db_resident_knowledge}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en .env}
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
     volumes:
       - ./data/postgres:/var/lib/postgresql
       - ./sql/agent_memory.sql:/docker-entrypoint-initdb.d/10-agent_memory.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-admin} -d ${POSTGRES_DB:-db_resident_knowledge}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
     restart: unless-stopped
     deploy:
       resources:
@@ -39,9 +48,8 @@ services:
     build:
       context: ./resident-ui
       dockerfile: Dockerfile
-    container_name: resident-ui-dashboard
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${ROS_UI_PORT:-3000}:3000"
     volumes:
       - ./resident-ui:/app
       - /app/node_modules
@@ -84,8 +92,10 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
-      - agent-cache
-      - agent-db
+      agent-cache:
+        condition: service_healthy
+      agent-db:
+        condition: service_healthy
     restart: unless-stopped
 
   # Sidecar opcional para capturas reproducibles de manuales (manuales-usuario/scripts/capturar.js).
@@ -95,7 +105,6 @@ services:
     build:
       context: ./resident-ui
       dockerfile: Dockerfile.browser
-    container_name: resident-agent-browser
     profiles:
       - screenshots
     init: true
