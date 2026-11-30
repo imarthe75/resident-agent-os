@@ -1,0 +1,49 @@
+{
+  "skill_name": "backend-modulo-crud",
+  "evals": [
+    {
+      "id": "crud-001-modulo-nuevo",
+      "prompt": "Crea el módulo CRUD de catálogo de municipios.",
+      "should_load": true,
+      "expected_output": "Genera los siete endpoints del estándar con permisos por acción y borrado lógico restaurable.",
+      "assertions": [
+        "Incluye consultar, crear, actualizar, activar, desactivar, borrar y restablecer",
+        "Usa permisos separados por acción (_CONSULTAR, _ACTIVAR, _REESTABLECER)",
+        "Responde 409 con el id del registro borrado cuando hay duplicado borrado"
+      ],
+      "decoy_skill": null
+    },
+    {
+      "id": "crud-002-no-sqlrestriction",
+      "prompt": "Oculta los registros borrados con @SQLRestriction en la entidad.",
+      "should_load": true,
+      "expected_output": "Desaconseja @SQLRestriction porque impide restablecer y detectar duplicados borrados.",
+      "assertions": [
+        "No recomienda @SQLRestriction ni @Where",
+        "Propone filtrar en una Specification"
+      ],
+      "decoy_skill": null
+    },
+    {
+      "id": "crud-003-concurrencia",
+      "prompt": "Dos personas editan el mismo expediente a la vez y se pisan los cambios.",
+      "should_load": true,
+      "expected_output": "Propone control optimista con @Version en entidades de negocio.",
+      "assertions": [
+        "Menciona @Version / bloqueo optimista",
+        "Distingue catálogos (puede ganar la última escritura, documentado) de entidades de negocio"
+      ],
+      "decoy_skill": null
+    },
+    {
+      "id": "crud-004-senuelo-reporte",
+      "prompt": "Genera un reporte PDF mensual de ingresos.",
+      "should_load": false,
+      "expected_output": "No es un módulo CRUD.",
+      "assertions": [
+        "No genera los siete endpoints para un reporte"
+      ],
+      "decoy_skill": "generacion-documentacion"
+    }
+  ]
+}

@@ -54,3 +54,28 @@ asistente para programar.
     silencio: se reporta. Un costo que salta sin cambio de tráfico indica un cambio de prompt o de modelo.
 18. Las señales y umbrales de `observability.md` aplican; la tasa de abstención se lee junto con la de errores (más abstención = el
     sistema es prudente; más errores = está roto).
+
+## Agentes que consultan bases de datos
+Un agente que escribe SQL contra datos reales (texto-a-SQL, un asistente de análisis) es una función con IA más: aplican todas las reglas
+anteriores, y además estas, que se comprueban en **código determinista antes de ejecutar**, no se piden en el prompt:
+19. **Solo lectura, comprobada en el árbol sintáctico**, no con una expresión regular sobre el texto: una sola sentencia, raíz `SELECT`,
+    sin `INSERT/UPDATE/DELETE/MERGE/CREATE/DROP`, ni `SELECT … INTO`, ni `FOR UPDATE/SHARE`, ni escrituras escondidas en un `WITH`. Una
+    transacción de solo lectura no basta: no detiene los bloqueos de sesión, las señales al servidor ni la lectura de archivos del servidor.
+20. **Funciones prohibidas** aunque la sentencia sea un `SELECT`: las que escriben o saltan el aislamiento (`nextval`, `setval`,
+    `set_config`, `query_to_xml*`, `cursor_to_xml*`), las de administración del servidor (`pg_*` salvo una lista corta permitida como
+    `pg_typeof`), las de conexión externa (`dblink*`) y las de objetos grandes (`lo_*`). Con una lista cerrada, lo nuevo queda prohibido por omisión.
+21. **Los nombres se validan contra el catálogo antes de ejecutar.** Una tabla o columna que no existe se contesta con los nombres reales
+    más parecidos (sin tocar la base); una tabla que ningún paso de recuperación mostró al modelo se rechaza: el agente consulta lo que vio,
+    no lo que adivinó.
+22. **Límites por pregunta**: tiempo máximo por sentencia, filas devueltas (p. ej. 100), llamadas a herramientas y ejecuciones de SQL por
+    pregunta, y caracteres por observación. Una llamada idéntica repetida no se vuelve a ejecutar pero **sí cuenta** contra el presupuesto; en
+    la última vuelta solo se ofrece la herramienta de entrega.
+23. **Un resultado vacío con filtros no se da por respuesta sin verificarlo**: se prueba cada filtro por separado contra la tabla y, si
+    alguno no coincide con nada, se muestran los valores reales almacenados (el literal puede estar mal escrito: `'1'` frente al entero `1`).
+    Se hace una vez por consulta; si el modelo, ya con la evidencia, entrega la misma consulta, se le cree.
+24. **Agregar sobre un `JOIN` que repite filas se avisa** solo cuando el catálogo lo demuestra (la columna de unión tiene valores repetidos
+    y no es llave única); ante la duda no se dice nada. Un falso aviso cuesta un turno; uno que falta, una cifra inflada que parece razonable.
+25. **La respuesta lleva su procedencia**: el SQL ejecutado, los pasos y los términos o definiciones que se usaron, con la etapa más lejana
+    que se puede demostrar (mostrado, referenciado, ejecutado). Una respuesta sin SQL (sobre el propio catálogo) solo se acepta si la fuente
+    fue consultada en esa misma pregunta.
+26. El agente se conecta con un rol **solo de lectura** de la base; todo lo anterior es defensa en profundidad, no sustituye ese permiso.

@@ -1,0 +1,37 @@
+# Deriva del contrato y de las migraciones en merge requests (rules/common/documentation.md, rules/common/database-style.md).
+# Incluir desde el .gitlab-ci.yml del proyecto:
+#   include:
+#     - local: ci/contract-drift.gitlab-ci.yml
+# Idea tomada de los gates «spec al día» y «un solo head de migraciones» de auto-ontology; las plantillas son nuestras.
+# Imágenes con etiqueta fija: reemplaza <version> por la vigente (rules/common/versions.md); nunca :latest.
+
+# La especificación OpenAPI se versiona en el repositorio y el MR no pasa si el código genera otra: así el contrato documentado nunca
+# queda atrás del código (y un cambio de ruta o de docstring se ve en el diff del MR).
+# Define OPENAPI_GENERATE_CMD (comando que escribe la especificación a stdout o a $OPENAPI_FILE) y, si hace falta, OPENAPI_FILE.
+openapi:drift:
+  stage: test
+  image: $OPENAPI_IMAGE                           # la misma imagen con la que el proyecto construye (con sus dependencias)
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $OPENAPI_GENERATE_CMD'
+  variables:
+    OPENAPI_FILE: docs/openapi.json
+  script:
+    - cp "$OPENAPI_FILE" /tmp/committed-openapi.json
+    - sh -c "$OPENAPI_GENERATE_CMD"
+    - |
+      if ! diff -u /tmp/committed-openapi.json "$OPENAPI_FILE"; then
+        echo "La especificación OpenAPI versionada no coincide con la que genera el código."
+        echo "Regenérala con: $OPENAPI_GENERATE_CMD   y súbela en este mismo MR."
+        exit 1
+      fi
+
+# Migraciones: una sola cabeza (Alembic) o un changelog válido (Liquibase). Dos cabezas hacen ambiguo `upgrade head`.
+migrations:single-head:
+  stage: test
+  image: $MIGRATIONS_IMAGE
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $MIGRATIONS_CHECK_CMD'
+  script:
+    # Alembic:   MIGRATIONS_CHECK_CMD='test "$(alembic heads | wc -l)" = 1'
+    # Liquibase: MIGRATIONS_CHECK_CMD='liquibase validate'
+    - sh -c "$MIGRATIONS_CHECK_CMD"

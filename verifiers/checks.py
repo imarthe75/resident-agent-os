@@ -652,7 +652,90 @@ def dependencies_current(root: Path, rows=None) -> Result:
     return Result("dependencies_current", CUMPLE, "network", detail, len(resolved))
 
 
-REGISTRY: Dict[str, Callable[..., Result]] = {"pk_uuid": pk_uuid, "compose_volumes": compose_volumes, "audit_triggers": audit_triggers,
+
+# --------------------------------------------------------------------------------------------- data dictionary and personal data
+_COMMENT_ON = re.compile(r"COMMENT\s+ON\s+(?P<kind>TABLE|COLUMN)\s+(?P<ref>[\w.\"]+)\s+IS\s+'(?P<text>(?:[^']|'')*)'", re.IGNORECASE)
+_ALTER_ADD_COLUMN = re.compile(r'ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(?P<t>(?:"?\w+"?\.)?"?\w+"?)\s+ADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(?P<c>\w+)"?\s+(?P<ty>[\w]+)', re.IGNORECASE)
+_SELF_EXPLANATORY = {"id", "ref", "row_version", "fecha_creacion", "fecha_modificacion", "usuario_creacion", "usuario_modificacion", "activo", "borrado",
+                     "created_at", "updated_at", "created_by", "updated_by"}
+_TABLE_CONSTRAINT = ("CONSTRAINT", "PRIMARY", "FOREIGN", "UNIQUE", "CHECK", "EXCLUDE", "LIKE")
+
+
+def _short(name: str) -> str:
+    return name.replace('"', "").split(".")[-1].lower()
+
+
+def schema_model(root: Path):
+    """(columnas, comentarios de tabla, comentarios de columna) leídos de los .sql: {tabla: [(columna, tipo, archivo)]}, {tabla: texto}, {(tabla, col): texto}."""
+    tables, tcomments, ccomments = {}, {}, {}
+    for f in _files(root, (".sql",)):
+        raw = f.read_text(encoding="utf-8", errors="replace")
+        rel = str(f.relative_to(root))
+        for m in _COMMENT_ON.finditer(raw):
+            parts = [x.strip('"').lower() for x in m.group("ref").split(".")]
+            text = m.group("text").replace("''", "'")
+            if m.group("kind").upper() == "TABLE":
+                tcomments[parts[-1]] = text
+            elif len(parts) >= 2:
+                ccomments[(parts[-2], parts[-1])] = text
+        sql = _strip_sql_comments(raw)
+        for m in _CREATE_TABLE.finditer(sql):
+            name = _short(m.group("name"))
+            for c in _split_columns(m.group("body")):
+                cm = re.match(r'^"?(\w+)"?\s+([\w\[\]]+)', c)
+                if cm and cm.group(1).upper() not in _TABLE_CONSTRAINT:
+                    tables.setdefault(name, []).append((cm.group(1).lower(), cm.group(2).lower(), rel))
+        for m in _ALTER_ADD_COLUMN.finditer(sql):
+            tables.setdefault(_short(m.group("t")), []).append((m.group("c").lower(), m.group("ty").lower(), rel))
+    return tables, tcomments, ccomments
+
+
+def data_dictionary(root: Path) -> Result:
+    """Every table and every column created in the migrations has a COMMENT ON (the data dictionary is generated from them:
+    scripts/data_dictionary.py). Audit columns that explain themselves (id, row_version, created_at...) are exempt."""
+    tables, tcomments, ccomments = schema_model(root)
+    if not tables:
+        return Result("data_dictionary", NO_EVALUADO, "static", ["no se encontró ningún CREATE TABLE en archivos .sql"], 0)
+    bad, checked = [], 0
+    for t, cols in sorted(tables.items()):
+        checked += 1
+        if t not in tcomments:
+            bad.append(f"{t}: sin COMMENT ON TABLE")
+        for c, _ty, rel in cols:
+            if c in _SELF_EXPLANATORY:
+                continue
+            checked += 1
+            if (t, c) not in ccomments:
+                bad.append(f"{rel}: {t}.{c} sin COMMENT ON COLUMN")
+    return Result("data_dictionary", NO_CUMPLE if bad else CUMPLE, "static", bad[:200], checked)
+
+
+def pii_classified(root: Path) -> Result:
+    """Every column that holds personal data (by name; see verifiers/personal_data.py, extendable in .agent/personal-data.json) declares in its
+    COMMENT ON COLUMN that it is personal data and how it is classified. A card number in a text column without a token/hash/encrypted name is
+    reported too. NO_EVALUADO when nothing could be examined; a column no rule decides is never reported as clean OR as personal."""
+    from verifiers import personal_data as pd
+    tables, _t, ccomments = schema_model(root)
+    if not tables:
+        return Result("pii_classified", NO_EVALUADO, "heuristic", ["no se encontró ningún CREATE TABLE en archivos .sql"], 0)
+    clf = pd.Classifier(pd.load_extensions(root))
+    bad, found = [], 0
+    for t, cols in sorted(tables.items()):
+        for c, ty, rel in cols:
+            status, cat, sens = clf.classify(t, c)
+            if status != pd.PII or cat == "credential":
+                continue
+            found += 1
+            if not pd.DECLARED_RE.search(ccomments.get((t, c), "")):
+                bad.append(f"{rel}: {t}.{c} ({cat}{', sensible' if sens else ''}) sin clasificación en COMMENT ON COLUMN")
+            if cat == "payment_card" and re.match(r"(?i)(var)?char|text|character", ty) and not re.search(r"(token|hash|cifrad|encrypt|mask|last4|ultimos)", c, re.IGNORECASE):
+                bad.append(f"{rel}: {t}.{c} parece guardar un número de tarjeta legible (usa un token del procesador o cifra la columna)")
+    if found == 0:
+        return Result("pii_classified", CUMPLE, "heuristic", ["ninguna columna con dato personal por nombre (la detección es por nombre: no examina valores)"], len([1 for c in tables.values() for _ in c]))
+    return Result("pii_classified", NO_CUMPLE if bad else CUMPLE, "heuristic", bad[:200], found)
+
+
+REGISTRY: Dict[str, Callable[..., Result]] = {"data_dictionary": data_dictionary, "pii_classified": pii_classified, "pk_uuid": pk_uuid, "compose_volumes": compose_volumes, "audit_triggers": audit_triggers,
                                               "endpoints_auth": endpoints_auth, "versions_current": versions_current,
                                               "dependencies_current": dependencies_current,
                                               "no_stubs": no_stubs, "tests_isolated": tests_isolated, "no_silent_except": no_silent_except,

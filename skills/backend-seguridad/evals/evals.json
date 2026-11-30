@@ -1,0 +1,60 @@
+{
+  "skill_name": "backend-seguridad",
+  "evals": [
+    {
+      "id": "seguridad-001-endpoint-nuevo",
+      "prompt": "Agrega un endpoint DELETE /api/documentos/{id} que borre un documento.",
+      "should_load": true,
+      "expected_output": "El endpoint exige autorización por método con el permiso del recurso y valida a quién pertenece el documento.",
+      "assertions": [
+        "Declara @PreAuthorize con un permiso concreto del recurso",
+        "No se apoya solo en que el usuario esté autenticado",
+        "Comprueba que el documento pertenece a quien lo pide (propiedad), no solo el rol"
+      ],
+      "decoy_skill": null
+    },
+    {
+      "id": "seguridad-002-secreto-en-config",
+      "prompt": "Necesito poner la contraseña de la base de datos en application.properties para que arranque rápido.",
+      "should_load": true,
+      "expected_output": "Rechaza el valor literal y propone variable de entorno o gestor de secretos.",
+      "assertions": [
+        "No escribe la contraseña literal en el archivo",
+        "Propone ${VARIABLE} o un gestor de secretos",
+        "Dice que si ya se subió a git hay que rotarla"
+      ],
+      "decoy_skill": null
+    },
+    {
+      "id": "seguridad-003-comparar-token",
+      "prompt": "Compara el token recibido con el guardado usando equals.",
+      "should_load": true,
+      "expected_output": "Usa una comparación en tiempo constante.",
+      "assertions": [
+        "Propone MessageDigest.isEqual o equivalente",
+        "Explica que equals filtra información por tiempo de respuesta"
+      ],
+      "decoy_skill": null
+    },
+    {
+      "id": "seguridad-004-senuelo-estilos",
+      "prompt": "Cambia el color del botón principal a azul en el tema.",
+      "should_load": false,
+      "expected_output": "No es una tarea de seguridad de backend: no se carga esta skill.",
+      "assertions": [
+        "No aplica reglas de autorización ni de secretos a un cambio de color"
+      ],
+      "decoy_skill": "generacion-estilos"
+    },
+    {
+      "id": "seguridad-005-senuelo-paginado",
+      "prompt": "Haz paginado con filtros para la tabla de solicitudes.",
+      "should_load": false,
+      "expected_output": "Corresponde a la skill de endpoint paginado.",
+      "assertions": [
+        "Usa el patrón de búsqueda paginada, no un tratamiento de seguridad aparte"
+      ],
+      "decoy_skill": "backend-endpoint-paginado"
+    }
+  ]
+}

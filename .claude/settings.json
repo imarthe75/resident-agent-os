@@ -16,6 +16,10 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR\"/scripts/hooks/compress-output.js"
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/scripts/hooks/loop-guard.js ok"
           }
         ]
       }
@@ -56,7 +60,18 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR\"/scripts/hooks/run-filtered.js"
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/scripts/hooks/loop-guard.js pre"
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/scripts/hooks/loop-guard.js fail"
           }
         ]
       }
