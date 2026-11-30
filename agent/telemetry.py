@@ -11,6 +11,7 @@ Implements `rules/common/observability.md` for the agent runtime itself:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import math
@@ -27,6 +28,150 @@ from typing import Any, Iterable, Optional
 SERVICE_NAME = "resident-agent-os"
 DEFAULT_TELEMETRY_REL = Path("telemetry") / "events.jsonl"
 DEFAULT_THRESHOLDS_REL = Path("thresholds.json")
+CHAIN_GENESIS = "GENESIS"
+_HASH_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _normalize_for_hash(value: Any) -> Any:
+    """Normalize integer-valued floats (e.g. 0.0 -> 0) so Python and JS produce byte-identical JSON."""
+    if isinstance(value, bool) or value is None:
+        return value
+    if isinstance(value, float):
+        return int(value) if value.is_integer() else value
+    if isinstance(value, dict):
+        return {str(k): _normalize_for_hash(v) for k, v in sorted(value.items(), key=lambda kv: str(kv[0]))}
+    if isinstance(value, (list, tuple)):
+        return [_normalize_for_hash(v) for v in value]
+    return value
+
+
+def canonicalize_for_hash(record: dict[str, Any]) -> str:
+    """Deterministic UTF-8 compact JSON representation excluding chain link fields."""
+    stripped = {k: v for k, v in record.items() if k not in ("prev_hash", "entry_hash")}
+    return json.dumps(_normalize_for_hash(stripped), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def compute_entry_hash(prev_hash: str, record: dict[str, Any]) -> str:
+    """Compute SHA-256 link hash: SHA-256(prev_hash + '\\n' + canonical_json(record))."""
+    payload = f"{prev_hash}\n{canonicalize_for_hash(record)}".encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def read_last_entry_hash(path: Path) -> str:
+    """Return the `entry_hash` of the last valid JSONL line, or CHAIN_GENESIS if empty/legacy."""
+    if not path.is_file():
+        return CHAIN_GENESIS
+    try:
+        lines = [ln for ln in path.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+        if not lines:
+            return CHAIN_GENESIS
+        last = json.loads(lines[-1])
+        if isinstance(last, dict):
+            h = last.get("entry_hash")
+            if isinstance(h, str) and _HASH_HEX_RE.match(h):
+                return h
+    except (OSError, json.JSONDecodeError) as err:
+        logger.error("Failed reading last entry_hash from %s: %s", path, err, exc_info=True)
+    return CHAIN_GENESIS
+
+
+def verify_telemetry_chain(path: Path | str) -> dict[str, Any]:
+    """Verify the cryptographic SHA-256 hash chain of `.agent/telemetry/events.jsonl`."""
+    p = Path(path)
+    if not p.is_file():
+        return {
+            "status": "SIN_DATOS",
+            "valid": True,
+            "total_lines": 0,
+            "chained_events": 0,
+            "legacy_unchained": 0,
+            "head_hash": None,
+            "broken_lines": [],
+        }
+
+    raw_lines = [ln for ln in p.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+    if not raw_lines:
+        return {
+            "status": "SIN_DATOS",
+            "valid": True,
+            "total_lines": 0,
+            "chained_events": 0,
+            "legacy_unchained": 0,
+            "head_hash": None,
+            "broken_lines": [],
+        }
+
+    expected_prev = CHAIN_GENESIS
+    chain_started = False
+    chained = 0
+    legacy = 0
+    head_hash: Optional[str] = None
+    broken: list[dict[str, Any]] = []
+
+    for idx, raw in enumerate(raw_lines, start=1):
+        try:
+            obj = json.loads(raw)
+        except json.JSONDecodeError as err:
+            broken.append({"line": idx, "reason": f"JSON malformado: {err}"})
+            continue
+        if not isinstance(obj, dict):
+            broken.append({"line": idx, "reason": "Registro JSONL no es un objeto"})
+            continue
+
+        prev_h = obj.get("prev_hash")
+        entry_h = obj.get("entry_hash")
+
+        if prev_h is None and entry_h is None:
+            if chain_started:
+                broken.append({"line": idx, "reason": "Evento sin hash inyectado después de iniciar la cadena"})
+            else:
+                legacy += 1
+            continue
+
+        chain_started = True
+        if not isinstance(prev_h, str) or not isinstance(entry_h, str) or not _HASH_HEX_RE.match(entry_h):
+            broken.append({"line": idx, "reason": "Campos prev_hash o entry_hash inválidos"})
+            continue
+
+        if prev_h != expected_prev:
+            broken.append(
+                {
+                    "line": idx,
+                    "reason": f"Eslabón roto: prev_hash={prev_h[:12]}… no coincide con esperado={expected_prev[:12]}…",
+                }
+            )
+        recomputed = compute_entry_hash(prev_h, obj)
+        if recomputed != entry_h:
+            broken.append(
+                {
+                    "line": idx,
+                    "reason": f"Contenido alterado: entry_hash={entry_h[:12]}… != recalculado={recomputed[:12]}…",
+                }
+            )
+
+        expected_prev = entry_h
+        head_hash = entry_h
+        chained += 1
+
+    if broken:
+        status = "ALTERADA"
+        valid = False
+    elif chained == 0:
+        status = "LEGACY_SIN_CADENA"
+        valid = True
+    else:
+        status = "INTEGRA"
+        valid = True
+
+    return {
+        "status": status,
+        "valid": valid,
+        "total_lines": len(raw_lines),
+        "chained_events": chained,
+        "legacy_unchained": legacy,
+        "head_hash": head_hash,
+        "broken_lines": broken,
+    }
 LOOP_PHASES = (
     "boot",
     "load_context",
@@ -175,6 +320,9 @@ class TelemetryWriter:
 
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
+            prev_hash = read_last_entry_hash(self.path)
+            record["prev_hash"] = prev_hash
+            record["entry_hash"] = compute_entry_hash(prev_hash, record)
             line = json.dumps(record, ensure_ascii=False) + "\n"
             with open(self.path, "a", encoding="utf-8") as fh:
                 fh.write(line)

@@ -12,10 +12,11 @@ Cuando un servicio externo está apagado o un artefacto aún no existe, el panel
 - `/audit` — **Auditoría Local (Micro-Centinela)**: identifica qué módulo, archivo y línea incumple estándares de Seguridad, Desarrollo/BD, Accesibilidad WCAG, Documentación y Manuales, CMMI v3.0, ISO 27001 y Estándares CASMARTS (si el kit está instalado), con prompts copiables de corrección, herramientas externas opcionales (`semgrep`/`gitleaks`/`trivy`) y consulta opcional a `PREFLIGHT_URL`.
 - `/studio` — **Acciones y Generadores de Skills**: descubre automáticamente skills con `ui-action.json` y permite generar entregables de metodología (`.docx`), manuales de usuario (`.docx` + hoja PQA), temas con validación de contraste WCAG AA, libros Excel de auditoría, ejecutar 8 operaciones del framework (`codebase-map`, `ponytail_audit`, `review-prepare`, `sync_hosts`, `patch_validator`, etc.), preparar borradores asistidos por IA y descargar artefactos generados desde `data/generated/`.
 - `/capabilities` — **Catálogo de Capacidades**: buscador en tiempo real de skills (`SKILL.md`), comandos slash (`commands/*.md`) y reglas por ruta (`.agent/path-rules.json`), con acceso directo a `/studio` en skills ejecutables y generador de encargos IA en skills consultivas.
-- `/editor` — **Archivos del Espacio**: visor de solo lectura con Monaco Editor servido localmente desde `/vs`.
+- `/editor` — **Archivos del Espacio**: visor y editor controlado con Monaco Editor servido localmente desde `/vs`, indicando explícitamente qué documentos **pueden modificarse** (`✎ EDITABLE`: `.agent/*`, `rules/`, `changes/`, `DECISIONS/`) y cuáles son **solo lectura** (`.agent/STATE.md` o montajes `:ro`), con desbloqueo manual, validación JSON/secretos, creación de documentos y respaldos automáticos restaurables en `data/editor-backups/`.
 - `/specs` — **Especificaciones y ADRs**: editor atómico de `.agent/SPECS.md`, trazabilidad con `docs/specs/*/spec.md` y registro de decisiones técnicas (`.agent/decisions.json` + `DECISIONS/*.md`).
 - `/memory` — **Memoria Semántica**: claves de Valkey y registros de PostgreSQL (`memory.agent_memory`, `memory.session_summaries`) filtrables por `project_id`.
 - `/debug` — **Depuración y Reglas**: sonda de disponibilidad (`/api/health/ready`), diagnóstico del entorno (`ros doctor` + deriva SSOT `.agents/` → `.claude/`), ruteo de subagentes y modelos, errores recientes y heurísticas.
+- `/settings` — **Configuración del Entorno**: gestión segura en caliente de Centinela/Preflight, API keys de LLM (cifradas con AES-256-GCM en `data/runtime-config.json`, API *write-only*), Playwright sidecar y OTLP, con botones de prueba de conexión en vivo.
 
 ## Endpoints de backend (`/api/*`)
 
@@ -26,7 +27,9 @@ Cuando un servicio externo está apagado o un artefacto aún no existe, el panel
 | `/api/state` | `GET` | Estado de máquina (`STATE.md`), specs (`SPECS.md`), reglas (`heuristics.json`), perfil (`PROFILE.json`), telemetría (incluyendo ahorro de hooks e historial de sesiones), 4 señales de producción y evaluación contra `thresholds.json`. |
 | `/api/memory` | `GET` | Claves reales de Valkey (`SCAN`), lista de `project_id` disponibles y registros de `memory.agent_memory` y `memory.session_summaries` en PostgreSQL (soporta `?project=<id>`). |
 | `/api/specs` | `GET` / `PUT` | Lectura y guardado atómico de `.agent/SPECS.md`. |
-| `/api/files` | `GET` | Explorador de solo lectura acotado a `.agent/`, `rules/`, `changes/` y `DECISIONS/`. |
+| `/api/files` | `GET` / `PUT` / `POST` | Lista y lee documentos de `.agent/`, `rules/`, `changes/` y `DECISIONS/` con estado explícito `can_edit`; `PUT` guarda con respaldo automático + validación JSON/secretos; `POST` crea documentos nuevos o restaura respaldos (fail-closed en hosts remotos vía `ROS_UI_ADMIN_TOKEN`). |
+| `/api/settings` | `GET` / `PUT` / `POST` | Configuración en caliente en `data/runtime-config.json` (secretos cifrados AES-256-GCM, *write-only* en `GET`); `POST` prueba conectividad en vivo con Centinela, LLM, Playwright y OTLP. |
+| `/api/telemetry/verify` | `GET` | Verifica la cadena criptográfica SHA-256 (`prev_hash` / `entry_hash`) de `.agent/telemetry/events.jsonl` e informa `INTEGRA`, `ALTERADA`, `LEGACY_SIN_CADENA` o `SIN_DATOS`. |
 | `/api/fleet` | `GET` | Reporte multi-repositorio generado por `scripts/fleet_status.py` (`ros fleet`). |
 | `/api/events` | `GET` | Stream SSE (`text/event-stream`) en vivo de `.agent/telemetry/events.jsonl`. |
 | `/api/verifiers` | `GET` / `POST` | Lee `data/verifiers-report.json`, `.agent/public-routes.txt` y `.agent/gates/*.yml`; `POST` ejecuta `verifiers/run.py --json` (sin red por defecto; `with_network: true` opcional) con argumentos seguros y timeout acotado. |

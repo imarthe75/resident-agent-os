@@ -1,7 +1,9 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { resolveRuntimeEnv } from "./runtimeConfig.ts";
 import { getSkillArtifactContract, resolveSafeInputPath } from "./skillActions.ts";
+import { appendChainedTelemetryEvent } from "./telemetryChain.ts";
 
 export type LlmProviderId = "openai_compatible" | "ollama" | "anthropic" | "gemini";
 
@@ -64,26 +66,27 @@ function readRoutingDefaultModel(agentDir: string, providerKey: string): string 
   }
 }
 
-export function inspectLlmProviders(agentDir: string): LlmProviderStatus[] {
-  const openaiBase = (process.env.ROS_LLM_BASE_URL || process.env.OPENAI_BASE_URL || "").trim().replace(/\/$/, "");
-  const openaiKey = (process.env.ROS_LLM_API_KEY || process.env.OPENAI_API_KEY || "").trim();
-  const ollamaHost = (process.env.OLLAMA_HOST || "").trim().replace(/\/$/, "");
-  const anthropicKey = (process.env.ANTHROPIC_API_KEY || "").trim();
-  const geminiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
+export function inspectLlmProviders(agentDir: string, dataDir?: string): LlmProviderStatus[] {
+  const env = resolveRuntimeEnv(dataDir);
+  const openaiBase = (env.ROS_LLM_BASE_URL || env.OPENAI_BASE_URL || "").trim().replace(/\/$/, "");
+  const openaiKey = (env.ROS_LLM_API_KEY || env.OPENAI_API_KEY || "").trim();
+  const ollamaHost = (env.OLLAMA_HOST || "").trim().replace(/\/$/, "");
+  const anthropicKey = (env.ANTHROPIC_API_KEY || "").trim();
+  const geminiKey = (env.GEMINI_API_KEY || env.GOOGLE_API_KEY || "").trim();
 
   const openaiModel =
-    (process.env.ROS_LLM_MODEL || process.env.OPENAI_MODEL || "").trim() ||
+    (env.ROS_LLM_MODEL || env.OPENAI_MODEL || "").trim() ||
     readRoutingDefaultModel(agentDir, "codex") ||
     "gpt-4.1-mini";
   const ollamaModel =
-    (process.env.OLLAMA_MODEL || "").trim() ||
+    (env.OLLAMA_MODEL || "").trim() ||
     readRoutingDefaultModel(agentDir, "ollama") ||
     "qwen2.5-coder:14b";
   const anthropicModel =
-    (process.env.ANTHROPIC_MODEL || "").trim() ||
+    (env.ANTHROPIC_MODEL || "").trim() ||
     "claude-sonnet-4-20250514";
   const geminiModel =
-    (process.env.GEMINI_MODEL || "").trim() ||
+    (env.GEMINI_MODEL || "").trim() ||
     "gemini-2.5-flash";
 
   return [
@@ -310,26 +313,19 @@ function recordAiTelemetry(
   outcome: string,
   durationMs: number
 ): void {
-  try {
-    const telDir = path.join(agentDir, "telemetry");
-    fs.mkdirSync(telDir, { recursive: true });
-    const event = {
-      timestamp: new Date().toISOString(),
-      service: "resident-ui",
-      source: "ai_draft",
-      level: outcome === "success" ? "INFO" : "WARN",
-      session_id: `ui-draft-${crypto.randomBytes(3).toString("hex")}`,
-      event: "ai_draft_generate",
-      phase: "execute",
-      skill,
-      outcome,
-      duration_ms: durationMs,
-      detail: { provider, model },
-    };
-    fs.appendFileSync(path.join(telDir, "events.jsonl"), `${JSON.stringify(event)}\n`, "utf-8");
-  } catch (err) {
-    console.error("[aiDraftAssistant] Failed writing telemetry:", err);
-  }
+  appendChainedTelemetryEvent(agentDir, {
+    timestamp: new Date().toISOString(),
+    service: "resident-ui",
+    source: "ai_draft",
+    level: outcome === "success" ? "INFO" : "WARN",
+    session_id: `ui-draft-${crypto.randomBytes(3).toString("hex")}`,
+    event: "ai_draft_generate",
+    phase: "execute",
+    skill,
+    outcome,
+    duration_ms: durationMs,
+    detail: { provider, model },
+  });
 }
 
 export async function executeAiDraft(
@@ -365,7 +361,8 @@ export async function executeAiDraft(
     };
   }
 
-  const providers = inspectLlmProviders(agentDir);
+  const runtimeEnv = resolveRuntimeEnv(dataDir);
+  const providers = inspectLlmProviders(agentDir, dataDir);
   const chosen = req.provider
     ? providers.find((p) => p.id === req.provider && p.configured)
     : providers.find((p) => p.configured);
@@ -401,7 +398,7 @@ export async function executeAiDraft(
     let rawOutput = "";
 
     if (chosen.id === "openai_compatible" || chosen.id === "ollama") {
-      const apiKey = (process.env.ROS_LLM_API_KEY || process.env.OPENAI_API_KEY || "").trim();
+      const apiKey = (runtimeEnv.ROS_LLM_API_KEY || runtimeEnv.OPENAI_API_KEY || "").trim();
       const headers: Record<string, string> = { "Content-Type": "application/json" };
       if (apiKey && chosen.id === "openai_compatible") {
         headers.Authorization = `Bearer ${apiKey}`;
@@ -430,7 +427,7 @@ export async function executeAiDraft(
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-api-key": (process.env.ANTHROPIC_API_KEY || "").trim(),
+          "x-api-key": (runtimeEnv.ANTHROPIC_API_KEY || "").trim(),
           "anthropic-version": "2023-06-01",
         },
         body: JSON.stringify({
@@ -452,7 +449,7 @@ export async function executeAiDraft(
         .map((c) => c.text)
         .join("\n");
     } else if (chosen.id === "gemini") {
-      const key = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
+      const key = (runtimeEnv.GEMINI_API_KEY || runtimeEnv.GOOGLE_API_KEY || "").trim();
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
       const res = await fetch(url, {
         method: "POST",

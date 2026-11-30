@@ -36,6 +36,7 @@ const ROUTES = [
   { path: "/specs", name: "specs", expectedText: "Especificaciones" },
   { path: "/memory", name: "memory", expectedText: "Memoria Semántica" },
   { path: "/debug", name: "debug", expectedText: "Depuración y Reglas" },
+  { path: "/settings", name: "settings", expectedText: "Configuración del Entorno e Integraciones" },
 ];
 
 const consoleErrors = [];
@@ -327,6 +328,18 @@ try {
 
     if (route.name === "memory") {
       await saveShot("08-memory");
+    }
+
+    if (route.name === "settings") {
+      await page.waitForFunction(
+        () => {
+          const t = document.body.innerText;
+          return t.includes("PREFLIGHT_URL") && t.includes("AES-256-GCM");
+        },
+        { timeout: 10000 }
+      );
+      extra.settingsLoaded = true;
+      await saveShot("10-settings");
     }
 
     routeSummary.push({ route: route.path, status: "OK", ...extra });

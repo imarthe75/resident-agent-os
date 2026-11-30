@@ -12,12 +12,12 @@ export default function EditorPage() {
         <div className="flex items-center gap-2">
           <h1 className="text-lg font-bold text-zinc-100">Archivos del Espacio</h1>
           <HelpTooltip
-            title="Archivos del Espacio"
-            text="Permite inspeccionar en modo solo lectura los archivos de gobierno del agente (.agent/, rules/, changes/ y DECISIONS/) usando el visor local Monaco, junto con la traza del ciclo y la consola de telemetría."
+            title="Archivos del Espacio (Edición segura + Solo lectura explícito)"
+            text="Inspecciona y modifica directamente documentos de gobierno (.agent/, rules/, changes/ y DECISIONS/) usando Monaco Editor local. Cada archivo indica explícitamente si PUEDE MODIFICARSE o es SOLO LECTURA, exige desbloqueo manual, valida JSON/secretos y crea respaldo automático antes de guardar."
           />
         </div>
         <p className="text-xs text-zinc-400 mt-0.5">
-          Consulta reglas, estado, especificaciones de cambio y decisiones arquitectónicas sin riesgo de edición accidental.
+          Consulta y edita de forma segura reglas, configuración del agente, especificaciones y ADRs; los archivos protegidos se muestran explícitamente como solo lectura.
         </p>
       </div>
 

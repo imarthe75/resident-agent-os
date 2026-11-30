@@ -53,7 +53,7 @@ const NAV_ITEMS = [
     path: "/editor",
     helpTitle: "Archivos del Espacio",
     helpText:
-      "Explorador de solo lectura para consultar los archivos clave del agente (.agent/, rules/, changes/ y DECISIONS/) sin riesgo de modificarlos por accidente.",
+      "Inspecciona y modifica directamente los documentos permitidos (.agent/, rules/, changes/ y DECISIONS/) con indicador explícito de EDITABLE / SOLO LECTURA, respaldo automático y validación JSON/secretos.",
   },
   {
     name: "📜 Especificaciones",
@@ -75,6 +75,13 @@ const NAV_ITEMS = [
     helpTitle: "Depuración y Reglas",
     helpText:
       "Diagnóstico técnico: comprueba si los servicios están listos (/api/health/ready), lista los errores recientes, evalúa los límites de alerta y muestra las reglas heurísticas activas.",
+  },
+  {
+    name: "⚙️ Configuración",
+    path: "/settings",
+    helpTitle: "Configuración del Entorno e Integraciones",
+    helpText:
+      "Configura en caliente URL/token de Centinela, API keys de proveedores LLM (cifradas AES-256-GCM), endpoint de Playwright y telemetría OTLP, con pruebas de conexión en vivo.",
   },
 ];
 

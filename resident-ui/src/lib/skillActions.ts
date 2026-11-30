@@ -4,6 +4,8 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import net from "node:net";
 import path from "node:path";
+import { resolveRuntimeEnv } from "./runtimeConfig.ts";
+import { appendChainedTelemetryEvent } from "./telemetryChain.ts";
 
 export interface BrowserSidecarStatus {
   configured: boolean;
@@ -14,8 +16,9 @@ export interface BrowserSidecarStatus {
   start_command: string;
 }
 
-export async function probeBrowserSidecar(overrideEndpoint?: string): Promise<BrowserSidecarStatus> {
-  const endpoint = (overrideEndpoint ?? process.env.PLAYWRIGHT_WS_ENDPOINT ?? "").trim();
+export async function probeBrowserSidecar(overrideEndpoint?: string, dataDir?: string): Promise<BrowserSidecarStatus> {
+  const runtimeEnv = dataDir ? resolveRuntimeEnv(dataDir) : process.env;
+  const endpoint = (overrideEndpoint ?? runtimeEnv.PLAYWRIGHT_WS_ENDPOINT ?? "").trim();
   const startCommand = "docker compose --profile screenshots up -d --build agent-browser";
   if (!endpoint) {
     return {
@@ -1035,31 +1038,24 @@ export function parseContrastMarkdown(md: string): ContrastRow[] {
 }
 
 function recordSkillTelemetry(agentDir: string, record: SkillRunRecord): void {
-  try {
-    const telDir = path.join(agentDir, "telemetry");
-    fs.mkdirSync(telDir, { recursive: true });
-    const event = {
-      timestamp: record.created_at,
-      service: "resident-ui",
-      source: "studio",
-      level: record.ok ? "INFO" : "WARN",
-      session_id: `ui-${record.run_id}`,
-      event: "skill_action_run",
-      phase: "execute",
-      skill: record.skill,
-      outcome: record.ok ? "success" : "error",
-      duration_ms: record.duration_ms,
-      detail: {
-        kind: record.kind,
-        action_id: record.action_id,
-        exit_code: record.exit_code,
-        files_count: record.files.length,
-      },
-    };
-    fs.appendFileSync(path.join(telDir, "events.jsonl"), `${JSON.stringify(event)}\n`, "utf-8");
-  } catch (err) {
-    console.error("[skillActions] Failed appending telemetry event:", err);
-  }
+  appendChainedTelemetryEvent(agentDir, {
+    timestamp: record.created_at,
+    service: "resident-ui",
+    source: "studio",
+    level: record.ok ? "INFO" : "WARN",
+    session_id: `ui-${record.run_id}`,
+    event: "skill_action_run",
+    phase: "execute",
+    skill: record.skill,
+    outcome: record.ok ? "success" : "error",
+    duration_ms: record.duration_ms,
+    detail: {
+      kind: record.kind,
+      action_id: record.action_id,
+      exit_code: record.exit_code,
+      files_count: record.files.length,
+    },
+  });
 }
 
 function persistRunRecord(runDir: string, record: SkillRunRecord): void {
@@ -1154,11 +1150,12 @@ function spawnScript(
   runtime: "node_esm" | "node_cjs" | "python",
   scriptAbs: string,
   args: string[],
-  options: { cwd?: string; skillDir?: string; workspaceRoot: string; stdin?: string; timeoutMs?: number }
+  options: { cwd?: string; skillDir?: string; workspaceRoot: string; dataDir?: string; stdin?: string; timeoutMs?: number }
 ) {
   const nodePath = buildNodePath(options.skillDir);
   const env: NodeJS.ProcessEnv = {
     ...process.env,
+    ...resolveRuntimeEnv(options.dataDir),
     NODE_PATH: nodePath,
     PYTHONPATH: options.workspaceRoot,
   };
@@ -1195,11 +1192,12 @@ function spawnScriptAsync(
   runtime: "node_esm" | "node_cjs" | "python",
   scriptAbs: string,
   args: string[],
-  options: { cwd?: string; skillDir?: string; workspaceRoot: string; stdin?: string; timeoutMs?: number }
+  options: { cwd?: string; skillDir?: string; workspaceRoot: string; dataDir?: string; stdin?: string; timeoutMs?: number }
 ): Promise<{ status: number | null; stdout: string; stderr: string; error?: Error }> {
   const nodePath = buildNodePath(options.skillDir);
   const env: NodeJS.ProcessEnv = {
     ...process.env,
+    ...resolveRuntimeEnv(options.dataDir),
     NODE_PATH: nodePath,
     PYTHONPATH: options.workspaceRoot,
   };
@@ -1328,6 +1326,7 @@ export async function runSkillOrOpActionAsync(
     cwd: skillDir,
     skillDir,
     workspaceRoot,
+    dataDir,
     timeoutMs: 90_000,
   });
 
@@ -1862,6 +1861,7 @@ export function runSkillOrOpAction(
     cwd: skillDir,
     skillDir,
     workspaceRoot,
+    dataDir,
   });
 
   const durationMs = Date.now() - started;

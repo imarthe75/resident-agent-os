@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { resolveRuntimeEnv } from "./runtimeConfig.ts";
 
 export interface VerifierItem {
   verifier: string;
@@ -902,7 +903,7 @@ export function runMicroAuditNow(
   const res = spawnSync("python3", args, {
     encoding: "utf-8",
     timeout: withNetwork || withTools ? 60000 : 30000,
-    env: { ...process.env, PYTHONPATH: workspaceRoot },
+    env: { ...process.env, ...resolveRuntimeEnv(dataDir), PYTHONPATH: workspaceRoot },
     maxBuffer: 10 * 1024 * 1024,
   });
 
