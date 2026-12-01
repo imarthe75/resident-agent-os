@@ -3,6 +3,7 @@ import {
   getPaths,
   probePostgres,
   probeValkey,
+  readFrameworkVersion,
   readHeuristics,
   readProfile,
   readSpecs,
@@ -15,7 +16,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const { agentDir, telemetryPath } = getPaths();
+  const { agentDir, telemetryPath, workspaceRoot } = getPaths();
   const stateBlock = readStateBlock(agentDir);
   const specsData = readSpecs(agentDir);
   const heuristics = readHeuristics(agentDir);
@@ -27,6 +28,7 @@ export async function GET() {
 
   return NextResponse.json({
     timestamp: new Date().toISOString(),
+    frameworkVersion: readFrameworkVersion(workspaceRoot),
     agentDir,
     machineState: stateBlock.machineState,
     stateExists: stateBlock.exists,

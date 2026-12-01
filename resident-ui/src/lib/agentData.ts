@@ -159,6 +159,18 @@ export function getPaths() {
   return { agentDir, dataDir, workspaceRoot, telemetryPath, fleetReportPath };
 }
 
+export function readFrameworkVersion(workspaceRoot: string): string | null {
+  const versionPath = path.join(workspaceRoot, "VERSION");
+  if (!fs.existsSync(versionPath)) return null;
+
+  const version = fs.readFileSync(versionPath, "utf-8").trim();
+  if (!/^\d+\.\d+\.\d+$/.test(version)) {
+    console.error(`[agentData] Invalid framework version in ${versionPath}`);
+    return null;
+  }
+  return version;
+}
+
 export function readStateBlock(agentDir: string): {
   machineState: Record<string, unknown> | null;
   rawMarkdown: string;
