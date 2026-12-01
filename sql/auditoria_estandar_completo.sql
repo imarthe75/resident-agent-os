@@ -11,6 +11,8 @@
 --   vigente   Ya esta esta version completa (mismas funciones, event triggers y control). No cambia nada.
 --   reparar   Esta version, pero con piezas faltantes o modificadas (funciones, event triggers, control o
 --             propiedad). Restituye las piezas. NO toca los datos de la bitacora.
+--             Si solo cambia la huella anterior de fn_crear_particiones, actualiza exclusivamente esa funcion
+--             y los comentarios de los objetos propios, sin ejecutar la reparacion general.
 --   anterior  Una version previa de este mismo estandar (bitacora sin particionar, sin columnas de contexto,
 --             instalacion incompleta...). La actualiza conservando todos los registros; si el numero de
 --             registros no coincide al terminar, revierte todo.
@@ -80,7 +82,7 @@ SELECT * FROM (VALUES
     ('auditoria.et_fn_registrar_drop()', '05d47fe0ac81cb547bbff6d5aafc4063', 'event_trigger'),
     ('auditoria.fn_bitacora_disponible()', 'cdf7d4eaa6dcbf6d55482bda541459ac', 'boolean'),
     ('auditoria.fn_bitacora_inmutable()', '8b8fae4ae26f072386600b688d0da54c', 'trigger'),
-    ('auditoria.fn_crear_particiones(integer,date)', '4a5c146f6e00eb7bd9454f5542302a31', 'integer'),
+    ('auditoria.fn_crear_particiones(integer,date)', 'df4ace635869e1bce4702e4dd9ef6620', 'integer'),
     ('auditoria.fn_monitorear_slots()', 'e0d34a3f38f0f225fda99f7045c5bd20', 'TABLE(slot_name text, active boolean, wal_status text, lag_bytes numeric, lag_mb numeric)'),
     ('auditoria.fn_reconciliar_tabla(text,text)', '0443f73e62d1a47574969d2ed14fb5f1', 'TABLE(uuid_ref uuid, tipo_desajuste text, datos_tabla jsonb, datos_log jsonb)'),
     ('auditoria.fn_registrar_evento(text,text,text,jsonb,jsonb,jsonb,text,uuid)', '093c7f0e44a1fd507d065364e8bfa28f', 'void'),
@@ -247,7 +249,21 @@ SELECT * FROM pg_temp.auditoria_diagnostico() \gset
 SELECT (:'estado' = 'ajena')    AS es_ajena,
        (:'estado' = 'vigente')  AS es_vigente,
        (:'ajena' = 'renombrar') AS renombrar,
-       (:'solo_diagnostico' = 'si') AS solo_diag \gset
+       (:'solo_diagnostico' = 'si') AS solo_diag,
+       coalesce((:'estado' = 'reparar'
+        AND md5(pg_get_functiondef(to_regprocedure('auditoria.fn_crear_particiones(integer,date)'))) = '4a5c146f6e00eb7bd9454f5542302a31'), false) AS huella_comentarios_anterior,
+       coalesce((:'estado' = 'reparar'
+        AND md5(pg_get_functiondef(to_regprocedure('auditoria.fn_crear_particiones(integer,date)'))) = '4a5c146f6e00eb7bd9454f5542302a31'
+        AND NOT EXISTS (SELECT 1 FROM _aud_esperado e
+                        WHERE e.fn <> 'auditoria.fn_crear_particiones(integer,date)'
+                          AND (to_regprocedure(e.fn) IS NULL
+                               OR md5(pg_get_functiondef(to_regprocedure(e.fn))) <> e.huella))
+        AND NOT EXISTS (SELECT 1 FROM _aud_esperado_evt e LEFT JOIN pg_event_trigger t ON t.evtname = e.nombre
+                        LEFT JOIN pg_proc p ON p.oid = t.evtfoid LEFT JOIN pg_namespace n ON n.oid = p.pronamespace
+                        WHERE (t.evtname || '|' || t.evtevent || '|' || coalesce(array_to_string(t.evttags, ','), '')
+                               || '|' || n.nspname || '.' || p.proname) IS DISTINCT FROM e.huella)
+        AND (SELECT pg_get_userbyid(nspowner) = 'migrator' FROM pg_namespace WHERE nspname = 'auditoria')
+       ), false) AS actualizar_comentarios \gset
 
 -- 4. DECISION -------------------------------------------------------------------------
 \if :solo_diag
@@ -257,6 +273,26 @@ SELECT (:'estado' = 'ajena')    AS es_ajena,
 \if :es_vigente
     \echo '=== Ya esta instalada esta version completa: no hay nada que hacer ==='
     \q
+\endif
+\if :actualizar_comentarios
+    \echo '=== Actualizacion acotada de funcion y comentarios ==='
+    DO $$
+    BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid
+                       JOIN pg_class p ON p.oid = i.inhparent
+                       WHERE i.inhparent = to_regclass('auditoria.log_auditoria')
+                         AND i.inhrelid = to_regclass('auditoria.log_auditoria_default')
+                         AND pg_get_userbyid(p.relowner) = 'migrator'
+                         AND c.relowner = p.relowner
+                         AND pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT')
+           OR NOT EXISTS (SELECT 1 FROM pg_class WHERE oid = to_regclass('auditoria_control.ancla')
+                          AND relkind = 'r' AND pg_get_userbyid(relowner) = 'postgres') THEN
+            RAISE EXCEPTION 'No se pueden identificar los objetos propios para actualizar comentarios; no se cambia nada';
+        END IF;
+    END $$;
+\else
+\if :huella_comentarios_anterior
+    DO $$ BEGIN RAISE EXCEPTION 'La huella anterior coexiste con otras diferencias; revise antes de reparar'; END $$;
 \endif
 \if :es_ajena
     \if :renombrar
@@ -786,6 +822,7 @@ END;
 $$;
 
 -- FUNCTION: fn_crear_particiones(integer, date)
+\endif
 CREATE OR REPLACE FUNCTION auditoria.fn_crear_particiones(p_meses_adelante integer DEFAULT 3, p_desde date DEFAULT NULL::date) RETURNS integer
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'pg_temp'
@@ -808,6 +845,18 @@ BEGIN
             BEGIN
                 EXECUTE format('CREATE TABLE auditoria.%I PARTITION OF auditoria.log_auditoria FOR VALUES FROM (%L) TO (%L)',
                                v_nombre, v_mes::timestamptz, (v_mes + interval '1 month')::timestamptz);
+                -- INICIO COMENTARIOS PARTICION
+                DECLARE r record;
+                BEGIN
+                EXECUTE format('COMMENT ON TABLE auditoria.%I IS %L', v_nombre,
+                               'Particion mensual de auditoria.log_auditoria: ' || to_char(v_mes, 'YYYY-MM') || '.');
+                FOR r IN SELECT a.attname, col_description(a.attrelid, a.attnum) AS comentario
+                         FROM pg_attribute a WHERE a.attrelid = 'auditoria.log_auditoria'::regclass
+                           AND a.attnum > 0 AND NOT a.attisdropped AND col_description(a.attrelid, a.attnum) IS NOT NULL LOOP
+                    EXECUTE format('COMMENT ON COLUMN auditoria.%I.%I IS %L', v_nombre, r.attname, r.comentario);
+                END LOOP;
+                END;
+                -- FIN COMENTARIOS PARTICION
                 EXECUTE format('CREATE TRIGGER bitacora_inmutable_truncate BEFORE TRUNCATE ON auditoria.%I
                                 FOR EACH STATEMENT EXECUTE FUNCTION auditoria.fn_bitacora_inmutable()', v_nombre);
                 PERFORM auditoria.fn_restringir_bitacora(format('auditoria.%I', v_nombre)::regclass);
@@ -823,6 +872,8 @@ END;
 $$;
 
 -- FUNCTION: fn_monitorear_slots()
+\if :actualizar_comentarios
+\else
 CREATE OR REPLACE FUNCTION auditoria.fn_monitorear_slots() RETURNS TABLE(slot_name text, active boolean, wal_status text, lag_bytes numeric, lag_mb numeric)
     LANGUAGE plpgsql
     AS $$
@@ -1304,6 +1355,9 @@ CREATE TRIGGER bitacora_inmutable_truncate BEFORE TRUNCATE ON auditoria.log_audi
 \endif
 
 -- 9. COMENTARIOS Y MARCA DE VERSION ---------------------------------------------------
+\endif
+\if :actualizar_comentarios
+\else
 -- COMMENT: FUNCTION asignar_biu(p_tabla text)
 COMMENT ON FUNCTION auditoria.asignar_biu(p_tabla text) IS 'Crea el trigger audit_biu en la tabla indicada si no existe.';
 
@@ -1371,13 +1425,37 @@ COMMENT ON FUNCTION auditoria.reporte_cobertura() IS 'Cobertura de auditoria por
 SET default_tablespace = '';
 
 -- COMMENT: TABLE log_auditoria
+\endif
 COMMENT ON TABLE auditoria.log_auditoria IS 'Bitacora del estandar de auditoria: solo insercion, particionada por mes (recorddatetime), encadenada con SHA-256.';
+
+COMMENT ON COLUMN auditoria.log_auditoria.id IS 'Identificador secuencial del evento de auditoria.';
+
+-- COMMENT: COLUMN log_auditoria.schemaname
+COMMENT ON COLUMN auditoria.log_auditoria.schemaname IS 'Esquema de la tabla afectada por la operacion.';
+
+-- COMMENT: COLUMN log_auditoria.tablename
+COMMENT ON COLUMN auditoria.log_auditoria.tablename IS 'Tabla donde ocurrio la operacion auditada.';
+
+-- COMMENT: COLUMN log_auditoria.username
+COMMENT ON COLUMN auditoria.log_auditoria.username IS 'Identidad registrada como ejecutora de la operacion.';
 
 -- COMMENT: COLUMN log_auditoria.dmlaction
 COMMENT ON COLUMN auditoria.log_auditoria.dmlaction IS 'Operacion: INSERT, UPDATE o DELETE (TG_OP).';
 
+-- COMMENT: COLUMN log_auditoria.originaldata
+COMMENT ON COLUMN auditoria.log_auditoria.originaldata IS 'Datos JSONB de la fila antes de la operacion; NULL en INSERT.';
+
+-- COMMENT: COLUMN log_auditoria.executednewdata
+COMMENT ON COLUMN auditoria.log_auditoria.executednewdata IS 'Datos JSONB de la fila despues de la operacion; NULL en DELETE.';
+
 -- COMMENT: COLUMN log_auditoria.changed_fields
 COMMENT ON COLUMN auditoria.log_auditoria.changed_fields IS 'Solo UPDATE: campos modificados con su valor nuevo.';
+
+-- COMMENT: COLUMN log_auditoria.executedsql
+COMMENT ON COLUMN auditoria.log_auditoria.executedsql IS 'Sentencia SQL actual asociada al evento (current_query()).';
+
+-- COMMENT: COLUMN log_auditoria.uuid_ref
+COMMENT ON COLUMN auditoria.log_auditoria.uuid_ref IS 'Valor de la referencia ref de la fila afectada, cuando existe, para correlacionar el evento con su entidad.';
 
 -- COMMENT: COLUMN log_auditoria.hash_nuevo
 COMMENT ON COLUMN auditoria.log_auditoria.hash_nuevo IS 'Eslabon SHA-256 (hex) de hash_anterior, esquema, tabla, operacion, datos, usuario y recorddatetime.';
@@ -1402,6 +1480,104 @@ COMMENT ON COLUMN auditoria.log_auditoria.aplicacion IS 'application_name de la 
 
 -- COMMENT: COLUMN log_auditoria.version_hash
 COMMENT ON COLUMN auditoria.log_auditoria.version_hash IS 'Formula del eslabon: 1 = v2.1 (sin contexto), 2 = incluye transaccion, cliente y aplicacion.';
+
+-- COMMENT: TABLE log_auditoria_default
+COMMENT ON TABLE auditoria.log_auditoria_default IS 'Particion por defecto de auditoria.log_auditoria para eventos que no coinciden con otra particion.';
+
+COMMENT ON COLUMN auditoria.log_auditoria_default.id IS 'Identificador secuencial del evento de auditoria.';
+
+-- COMMENT: COLUMN log_auditoria_default.schemaname
+COMMENT ON COLUMN auditoria.log_auditoria_default.schemaname IS 'Esquema de la tabla afectada por la operacion.';
+
+-- COMMENT: COLUMN log_auditoria_default.tablename
+COMMENT ON COLUMN auditoria.log_auditoria_default.tablename IS 'Tabla donde ocurrio la operacion auditada.';
+
+-- COMMENT: COLUMN log_auditoria_default.username
+COMMENT ON COLUMN auditoria.log_auditoria_default.username IS 'Identidad registrada como ejecutora de la operacion.';
+
+-- COMMENT: COLUMN log_auditoria_default.dmlaction
+COMMENT ON COLUMN auditoria.log_auditoria_default.dmlaction IS 'Operacion: INSERT, UPDATE o DELETE (TG_OP).';
+
+-- COMMENT: COLUMN log_auditoria_default.originaldata
+COMMENT ON COLUMN auditoria.log_auditoria_default.originaldata IS 'Datos JSONB de la fila antes de la operacion; NULL en INSERT.';
+
+-- COMMENT: COLUMN log_auditoria_default.executednewdata
+COMMENT ON COLUMN auditoria.log_auditoria_default.executednewdata IS 'Datos JSONB de la fila despues de la operacion; NULL en DELETE.';
+
+-- COMMENT: COLUMN log_auditoria_default.changed_fields
+COMMENT ON COLUMN auditoria.log_auditoria_default.changed_fields IS 'Solo UPDATE: campos modificados con su valor nuevo.';
+
+-- COMMENT: COLUMN log_auditoria_default.executedsql
+COMMENT ON COLUMN auditoria.log_auditoria_default.executedsql IS 'Sentencia SQL actual asociada al evento (current_query()).';
+
+-- COMMENT: COLUMN log_auditoria_default.uuid_ref
+COMMENT ON COLUMN auditoria.log_auditoria_default.uuid_ref IS 'Valor de la referencia ref de la fila afectada, cuando existe, para correlacionar el evento con su entidad.';
+
+-- COMMENT: COLUMN log_auditoria_default.hash_nuevo
+COMMENT ON COLUMN auditoria.log_auditoria_default.hash_nuevo IS 'Eslabon SHA-256 (hex) de hash_anterior, esquema, tabla, operacion, datos, usuario y recorddatetime.';
+
+-- COMMENT: COLUMN log_auditoria_default.hash_original
+COMMENT ON COLUMN auditoria.log_auditoria_default.hash_original IS 'SHA-256 (hex) de la fila anterior (UPDATE/DELETE).';
+
+-- COMMENT: COLUMN log_auditoria_default.hash_anterior
+COMMENT ON COLUMN auditoria.log_auditoria_default.hash_anterior IS 'hash_nuevo del registro previo de la cadena (GENESIS en el primero).';
+
+-- COMMENT: COLUMN log_auditoria_default.recorddatetime
+COMMENT ON COLUMN auditoria.log_auditoria_default.recorddatetime IS 'Momento del evento (clock_timestamp).';
+
+-- COMMENT: COLUMN log_auditoria_default.transaccion
+COMMENT ON COLUMN auditoria.log_auditoria_default.transaccion IS 'Transaccion que origino el evento (pg_current_xact_id).';
+
+-- COMMENT: COLUMN log_auditoria_default.cliente
+COMMENT ON COLUMN auditoria.log_auditoria_default.cliente IS 'Direccion IP del cliente (inet_client_addr); con PgBouncer es la IP de PgBouncer. NULL por socket local.';
+
+-- COMMENT: COLUMN log_auditoria_default.aplicacion
+COMMENT ON COLUMN auditoria.log_auditoria_default.aplicacion IS 'application_name de la sesion.';
+
+-- COMMENT: COLUMN log_auditoria_default.version_hash
+COMMENT ON COLUMN auditoria.log_auditoria_default.version_hash IS 'Formula del eslabon: 1 = v2.1 (sin contexto), 2 = incluye transaccion, cliente y aplicacion.';
+
+-- Solo particiones mensuales adjuntas del esquema y dueno de la bitacora; no sobrescribir comentarios existentes.
+CREATE FUNCTION pg_temp.auditoria_comentar_particiones() RETURNS void LANGUAGE plpgsql AS $$
+DECLARE
+    p record;
+    a record;
+BEGIN
+    FOR p IN SELECT c.oid, c.relname
+             FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid
+             JOIN pg_class padre ON padre.oid = i.inhparent
+             JOIN pg_namespace n ON n.oid = c.relnamespace
+             WHERE i.inhparent = 'auditoria.log_auditoria'::regclass
+               AND n.nspname = 'auditoria' AND c.relname ~ '^log_auditoria_p[0-9]{6}$'
+               AND c.relowner = padre.relowner
+               AND EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid
+                           AND t.tgname = 'bitacora_inmutable_truncate' AND NOT t.tgisinternal
+                           AND t.tgfoid = to_regprocedure('auditoria.fn_bitacora_inmutable()')) LOOP
+        IF obj_description(p.oid, 'pg_class') IS NULL THEN
+            EXECUTE format('COMMENT ON TABLE auditoria.%I IS %L', p.relname,
+                           'Particion mensual de auditoria.log_auditoria: '
+                           || substr(p.relname, length(p.relname) - 5, 4) || '-'
+                           || right(p.relname, 2) || '.');
+        END IF;
+        FOR a IN SELECT hijo.attname, col_description(padre.attrelid, padre.attnum) AS comentario
+                 FROM pg_attribute hijo JOIN pg_attribute padre ON padre.attrelid = 'auditoria.log_auditoria'::regclass
+                      AND padre.attname = hijo.attname AND padre.attnum > 0 AND NOT padre.attisdropped
+                 WHERE hijo.attrelid = p.oid AND hijo.attnum > 0 AND NOT hijo.attisdropped
+                   AND col_description(p.oid, hijo.attnum) IS NULL
+                   AND col_description(padre.attrelid, padre.attnum) IS NOT NULL LOOP
+            EXECUTE format('COMMENT ON COLUMN auditoria.%I.%I IS %L', p.relname, a.attname, a.comentario);
+        END LOOP;
+    END LOOP;
+END $$;
+
+\if :actualizar_comentarios
+SELECT pg_temp.auditoria_comentar_particiones();
+COMMENT ON COLUMN auditoria_control.ancla.id IS 'Identificador UUIDv7 del ancla de verificacion.';
+COMMENT ON COLUMN auditoria_control.ancla.fecha IS 'Fecha y hora en que se registra el ancla de verificacion, obtenida con clock_timestamp().';
+COMMIT;
+\echo '=== Funcion y comentarios actualizados ==='
+\q
+\endif
 
 COMMENT ON SCHEMA auditoria IS 'Estandar de auditoria v2026.10.14 (bitacora v2, aiud v2.2, biu v2.1, registro de DDL).';
 
@@ -1433,6 +1609,9 @@ BEGIN
         PERFORM auditoria.fn_restringir_bitacora(r.obj);
     END LOOP;
 END $$;
+
+-- Tras transferir propiedad, incluye particiones creadas durante conversiones de versiones anteriores.
+SELECT pg_temp.auditoria_comentar_particiones();
 
 -- 11b. PARTICIONES (mes en curso y los 3 siguientes; la verificacion diaria crea las siguientes) --------
 SELECT auditoria.fn_crear_particiones(3);
@@ -1477,6 +1656,8 @@ CREATE TABLE IF NOT EXISTS auditoria_control.ancla (
 ALTER TABLE auditoria_control.ancla OWNER TO postgres;
 
 COMMENT ON TABLE  auditoria_control.ancla                 IS 'Ancla de la bitacora auditoria.log_auditoria: estado al terminar cada verificacion correcta. Solo insercion.';
+COMMENT ON COLUMN auditoria_control.ancla.id              IS 'Identificador UUIDv7 del ancla de verificacion.';
+COMMENT ON COLUMN auditoria_control.ancla.fecha           IS 'Fecha y hora en que se registra el ancla de verificacion, obtenida con clock_timestamp().';
 COMMENT ON COLUMN auditoria_control.ancla.ultimo_id       IS 'id del ultimo registro de la bitacora (NULL si estaba vacia).';
 COMMENT ON COLUMN auditoria_control.ancla.ultimo_hash     IS 'hash_nuevo del ultimo registro.';
 COMMENT ON COLUMN auditoria_control.ancla.total_registros IS 'Registros de la bitacora al anclar; la bitacora nunca debe tener menos.';

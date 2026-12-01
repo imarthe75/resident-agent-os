@@ -3,6 +3,7 @@
 import Editor, { loader } from "@monaco-editor/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import HelpTooltip from "@/components/HelpTooltip";
+import UsageGuide from "@/components/UsageGuide";
 
 // Cargar Monaco Editor 100% en local desde /vs (sin peticiones a CDNs externos)
 loader.config({ paths: { vs: "/vs" } });
@@ -225,6 +226,12 @@ export default function EditorPanel() {
 
   return (
     <div className="space-y-4">
+      <UsageGuide title="Cómo usar el editor y sus opciones" steps={[
+        "Filtrar busca por ruta; selecciona un archivo para leerlo. EDITABLE indica que se puede desbloquear; LECTURA indica que no se puede modificar aquí.",
+        "Nuevo crea un documento en una carpeta permitida: elige destino, nombre y contenido inicial. Cerrar cancela el formulario.",
+        "Habilitar edición desbloquea el archivo seleccionado; Guardar valida y escribe los cambios, Descartar recupera el contenido cargado y Bloquear impide editar.",
+        "Respaldos muestra versiones guardadas anteriormente; Restaurar reemplaza el contenido actual por la copia elegida.",
+      ]} />
       {showCreate && (
         <div className="bg-zinc-900 border border-green-800/70 rounded-lg p-4 space-y-3 text-xs font-mono">
           <div className="flex items-center justify-between">

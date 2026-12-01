@@ -3,6 +3,10 @@
 import { useEffect, useState } from "react";
 import EmptyStateGuide from "@/components/EmptyStateGuide";
 import HelpTooltip from "@/components/HelpTooltip";
+import ModelRoutingEditor from "@/components/ModelRoutingEditor";
+import UsageGuide from "@/components/UsageGuide";
+import { formatLocalTime } from "@/lib/dateTime";
+import { localizeHeuristicDescription } from "@/lib/heuristicsLocalization";
 import { useAgentStore } from "@/store/agentStore";
 
 interface DoctorPayload {
@@ -35,7 +39,7 @@ const CHECK_LABELS: Record<string, string> = {
 };
 
 const READINESS_LABELS: Record<string, string> = {
-  ready: "Listo (100% operativo)",
+  ready: "Dependencias comprobadas disponibles",
   degraded: "Degradado (funciona con servicios parciales)",
   unavailable: "No disponible",
 };
@@ -192,6 +196,11 @@ export default function DebugPanel() {
             text="Centro de diagnóstico técnico: revisa la sonda de salud (/api/health/ready), herramientas y hosts de IA detectados (ros doctor), ruteo de modelos por subagente, errores recientes y reglas heurísticas."
           />
         </div>
+        <UsageGuide title="Cómo usar el diagnóstico" steps={[
+          "Re-diagnosticar vuelve a consultar salud y entorno; Verificar cadena comprueba la integridad de los eventos registrados.",
+          "Comprobar deriva SSOT compara la configuración sin sincronizarla; Evaluar umbrales consulta los límites y la telemetría disponibles.",
+          "El editor de modelos guarda el ruteo por nivel y proveedor; no verifica que el modelo exista o esté disponible.",
+        ]} />
         <p className="text-xs text-zinc-400 mt-0.5">
           Comprueba el entorno local, detecta deriva en .claude/, inspecciona el ruteo de modelos y consulta las reglas heurísticas activas.
         </p>
@@ -206,7 +215,7 @@ export default function DebugPanel() {
             </h2>
             <HelpTooltip
               title="Sonda de salud (/api/health/ready)"
-              text="Comprueba en tiempo real tres requisitos: que la carpeta .agent/ sea legible, que Valkey responda y que PostgreSQL responda. Si todo está en verde, el entorno está listo; si falta alguno, indica cuál falló."
+              text="Comprueba que la carpeta .agent/ sea legible y que Valkey y PostgreSQL respondan. El resultado solo cubre estas dependencias, no todas las funciones del entorno."
             />
           </div>
           <button
@@ -269,7 +278,7 @@ export default function DebugPanel() {
             </h2>
             <HelpTooltip
               title="Bitácora tamper-evident (estilo blockchain)"
-              text="Cada nuevo evento en .agent/telemetry/events.jsonl enlaza su prev_hash con el entry_hash SHA-256 del evento anterior (compatible entre Python, hooks Node y resident-ui). Si alguien edita, borra o inyecta una línea, la verificación marca ALTERADA indicando el número de línea exacto."
+              text="Los eventos encadenados enlazan el hash del evento anterior; la verificación detecta inconsistencias en lo conservado y señala las líneas afectadas. Sin una referencia externa no demuestra que no se hayan eliminado eventos al final."
             />
           </div>
           <button
@@ -372,6 +381,7 @@ export default function DebugPanel() {
               </span>
               <button
                 type="button"
+                aria-label="Cerrar resultado de operación"
                 onClick={() => setQuickOpResult(null)}
                 className="text-zinc-400 hover:text-zinc-200 cursor-pointer"
               >
@@ -528,6 +538,7 @@ export default function DebugPanel() {
             </table>
           </div>
         )}
+        <ModelRoutingEditor onSaved={() => void loadDiagnostics()} />
       </div>
 
       {/* Umbrales, Errores Recientes y Heurísticas */}
@@ -574,7 +585,7 @@ export default function DebugPanel() {
               <div className="space-y-1.5 max-h-40 overflow-y-auto font-mono text-xs">
                 {recentErrors.map((ev, idx) => (
                   <div key={idx} className="p-2.5 border border-red-900 bg-red-950/30 rounded-lg text-red-200">
-                    <span className="text-zinc-400 mr-2">[{ev.timestamp?.slice(11, 19) || "--:--:--"}]</span>
+                    <span className="text-zinc-400 mr-2">[{ev.timestamp ? formatLocalTime(ev.timestamp) : "--:--:--"}]</span>
                     <span className="font-bold mr-2">[{ev.source}:{ev.phase || "-"}]</span>
                     <span>{ev.event} ({ev.outcome || ev.level})</span>
                   </div>
@@ -609,7 +620,7 @@ export default function DebugPanel() {
             </div>
             <HelpTooltip
               title="¿Qué son las reglas heurísticas?"
-              text="Son frenos automáticos escritos en .agent/heuristics.json para evitar que el agente entre en bucles infinitos o desperdicie recursos (por ejemplo, escalar a una persona tras 3 reintentos fallidos). P1 es máxima prioridad."
+              text="Son reglas automáticas de .agent/heuristics.json que orientan el comportamiento del agente. Las descripciones integradas conocidas se traducen solo si conservan su texto original; las reglas personalizadas o modificadas se muestran literalmente."
             />
           </div>
           <div className="space-y-2.5 overflow-y-auto flex-1">
@@ -627,7 +638,9 @@ export default function DebugPanel() {
                     <span className="text-[10px] text-zinc-400 uppercase">{h.category}</span>
                   </div>
                   <div className="text-cyan-300">➔ {h.action}</div>
-                  <div className="text-zinc-300 text-[11px]">{h.description}</div>
+                  <div className="text-zinc-300 text-[11px]">
+                    {localizeHeuristicDescription(h.id, h.description)}
+                  </div>
                 </div>
               ))
             )}

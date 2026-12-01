@@ -90,7 +90,7 @@ export default function Topbar() {
           </span>
           <HelpTooltip
             title="Estado del Entorno"
-            text="Indica si las bases locales del agente (Valkey y PostgreSQL) responden. 'Conectado' significa que todo está listo; 'Degradado' significa que falta algún servicio opcional; 'Error' indica fallo al consultar el panel."
+            text="Indica si Valkey y PostgreSQL responden. 'Conectado' solo confirma esas dos conexiones, no todas las funciones; 'Degradado' indica que alguna no responde y 'Error' un fallo al consultar el panel."
           />
         </div>
         <div className="h-4 w-px bg-zinc-800 hidden sm:block" />
@@ -112,7 +112,7 @@ export default function Topbar() {
           </span>
           <HelpTooltip
             title="Fase Actual"
-            text="Paso exacto del ciclo cognitivo en el que se quedó o está trabajando el agente (por ejemplo: verificar, planificar o actualizar estado)."
+            text="Última fase registrada en el estado local (por ejemplo: verificar o planificar). El registro puede estar desactualizado y no demuestra que el agente siga ejecutándose."
           />
         </div>
         <div className="h-4 w-px bg-zinc-800 hidden sm:block" />

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import HelpTooltip from "@/components/HelpTooltip";
+import UsageGuide from "@/components/UsageGuide";
 import { useAgentStore } from "@/store/agentStore";
 
 interface DecisionsPayload {
@@ -61,6 +62,10 @@ export default function SpecPanel() {
               text="La especificación (SPECS.md o docs/specs/) acuerda qué se va a construir antes de programar. Los ADRs (DECISIONS/) registran por qué se tomó cada decisión técnica importante para no reabrir debates."
             />
           </div>
+          <UsageGuide title="Cómo consultar y editar especificaciones" steps={[
+            "Contratos y Trazabilidad muestra los requisitos registrados; Decisiones Técnicas permite consultar los ADR y seleccionar su detalle.",
+            "El editor modifica solo .agent/SPECS.md. Guardar escribe el Markdown; Descartar recupera el contenido cargado. La aprobación del requisito sigue siendo una decisión humana.",
+          ]} />
           <p className="text-xs text-zinc-400 mt-0.5">
             Gestiona .agent/SPECS.md con guardado atómico, revisa requisitos de docs/specs/ y consulta las Decisiones Técnicas (ADRs).
           </p>

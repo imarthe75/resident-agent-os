@@ -65,6 +65,30 @@ test("discovery: detects generic ui-action.json skills and built-in Phase 2 oper
     ]) {
       assert.ok(opIds.includes(expected), `missing operational action ${expected}`);
     }
+    for (const operation of res.operations) {
+      assert.ok(operation.help.trim(), `missing help for ${operation.id}`);
+      for (const input of operation.inputs) {
+        assert.ok(input.help.trim(), `missing help for ${operation.id}.${input.name}`);
+      }
+    }
+  } finally {
+    env.cleanup();
+  }
+});
+
+test("prompt validation reports no evaluation for an empty project", () => {
+  const env = makeIsolatedEnv();
+  try {
+    fs.mkdirSync(path.join(env.root, "scripts"));
+    fs.copyFileSync(path.join(REAL_WORKSPACE, "scripts", "check_prompts.py"), path.join(env.root, "scripts", "check_prompts.py"));
+    const result = runSkillOrOpAction(env.root, env.agentDir, env.dataDir, {
+      kind: "operation",
+      action_id: "check_prompts",
+      params: {},
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.exit_code, 2);
+    assert.match(result.stdout, /NO EVALUADO/);
   } finally {
     env.cleanup();
   }

@@ -1,4 +1,6 @@
 import importlib.util
+import contextlib
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -33,6 +35,25 @@ class T(unittest.TestCase):
         self.assertTrue(cp.check(self.root({"a.md": "no header"})))
         self.assertTrue(cp.check(self.root({"a.md": GOOD, "b.md": GOOD})))                    # duplicate id
         self.assertTrue(cp.check(self.root({"a.md": GOOD.replace("owner: me\n", "")})))       # missing owner
+
+    def test_calendar_date_must_exist(self):
+        issues = cp.check(self.root({"a.md": GOOD.replace("2026-10-13", "2026-02-31")}))
+        self.assertEqual(len(issues), 1)
+        self.assertIn("fecha válida", issues[0])
+
+    def test_no_prompt_files_is_not_a_pass(self):
+        missing = self.root({})
+        (missing / "prompts").rmdir()
+        for root in (missing, self.root({}), self.root({"README.md": "# Guía"})):
+            with self.subTest(root=root), contextlib.redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(cp.main(["--root", str(root)]), 2)
+                self.assertIn("NO EVALUADO", output.getvalue())
+
+    def test_success_reports_number_of_checked_prompts(self):
+        root = self.root({"a.md": GOOD})
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(cp.main(["--root", str(root)]), 0)
+        self.assertIn("1 evaluados", output.getvalue())
 
 
 if __name__ == "__main__":

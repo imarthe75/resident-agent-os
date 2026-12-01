@@ -165,6 +165,7 @@ export interface OperationalActionItem {
   id: string;
   title: string;
   description: string;
+  help: string;
   category: "operations";
   script_rel: string;
   available: boolean;
@@ -173,6 +174,7 @@ export interface OperationalActionItem {
   inputs: Array<{
     name: string;
     label: string;
+    help: string;
     type: "text" | "textarea" | "boolean" | "number";
     placeholder?: string;
     default?: string | boolean | number;
@@ -621,19 +623,21 @@ export function listOperationalActions(workspaceRoot: string): OperationalAction
       id: "codebase_map",
       title: "Mapa del Codebase",
       description: "Genera el inventario de módulos, clases y funciones exportadas del proyecto para reutilizar código antes de escribir nuevo.",
+      help: "Úsalo para localizar código existente. El resultado es un resumen limitado por caracteres, no una revisión completa ni una garantía de cobertura.",
       category: "operations",
       script_rel: "scripts/codebase-map.js",
       available: cMap.available,
       missing_reason: cMap.reason,
       writes_workspace: false,
       inputs: [
-        { name: "budget", label: "Presupuesto de caracteres", type: "number", default: 4000, placeholder: "4000" },
+        { name: "budget", label: "Presupuesto de caracteres", help: "Máximo aproximado de caracteres del resumen. Se ajusta entre 500 y 20 000; el valor predeterminado es 4000.", type: "number", default: 4000, placeholder: "4000" },
       ],
     },
     {
       id: "ponytail_audit",
       title: "Auditoría de Deuda Ponytail",
       description: "Ejecuta herramientas locales instaladas (vulture, deptry, knip, jscpd, scc) para detectar código muerto, duplicación y dependencias sin uso.",
+      help: "Ejecuta las herramientas disponibles y guarda un reporte. Revisa cuáles se ejecutaron: la ausencia de una herramienta no demuestra ausencia de deuda.",
       category: "operations",
       script_rel: "scripts/ponytail_audit.py",
       available: cPony.available,
@@ -645,20 +649,22 @@ export function listOperationalActions(workspaceRoot: string): OperationalAction
       id: "review_prepare",
       title: "Preparar Paquete de Code Review",
       description: "Selecciona archivos revisables (diff o escaneo completo sin secretos ni binarios), agrupa en lotes y aplica reglas por ruta.",
+      help: "Prepara los archivos y reglas para una revisión; no sustituye la revisión humana ni modifica el código.",
       category: "operations",
       script_rel: "agent/cli.py",
       available: cRev.available,
       missing_reason: cRev.reason,
       writes_workspace: false,
       inputs: [
-        { name: "scan", label: "Modo escaneo completo (--scan, sin historial git)", type: "boolean", default: true },
-        { name: "scan_path", label: "Subcarpeta opcional (ej. src/ o agent/)", type: "text", default: "", placeholder: "agent" },
+        { name: "scan", label: "Modo escaneo completo (--scan, sin historial git)", help: "Marcado: prepara archivos completos. Desmarcado: prepara los cambios detectados por Git.", type: "boolean", default: true },
+        { name: "scan_path", label: "Subcarpeta opcional (ej. src/ o agent/)", help: "Limita la selección a una ruta dentro del proyecto; vacío no limita por subcarpeta.", type: "text", default: "", placeholder: "agent" },
       ],
     },
     {
       id: "review_session_list",
       title: "Sesiones de Code Review Reanudables",
       description: "Lista las sesiones de revisión abiertas en .agent/reviews/ con su avance de lotes pendientes y completados.",
+      help: "Consulta las sesiones guardadas y sus lotes; no inicia una revisión ni marca lotes como terminados.",
       category: "operations",
       script_rel: "agent/cli.py",
       available: cRev.available,
@@ -670,19 +676,21 @@ export function listOperationalActions(workspaceRoot: string): OperationalAction
       id: "sync_hosts",
       title: "Sincronizar Hosts SSOT (.agents → .claude)",
       description: "Comprueba deriva entre .agents/skills, agents/, commands/ y .claude/ (o aplica la sincronización si el workspace permite escritura).",
+      help: "Compara las fuentes canónicas con la proyección para Claude. Solo modifica archivos si seleccionas «Aplicar cambios».",
       category: "operations",
       script_rel: "scripts/sync_agent_dirs.py",
       available: cSync.available,
       missing_reason: cSync.reason,
       writes_workspace: true,
       inputs: [
-        { name: "apply", label: "Aplicar cambios (desmarcado = solo comprobar --check)", type: "boolean", default: false },
+        { name: "apply", label: "Aplicar cambios (desmarcado = solo comprobar --check)", help: "Desmarcado solo informa diferencias. Marcado actualiza la proyección .claude/ cuando tiene permisos de escritura.", type: "boolean", default: false },
       ],
     },
     {
       id: "patch_validator",
       title: "Validador de Parches (git apply --check)",
       description: "Comprueba si un diff unificado aplica limpiamente contra el código real del repositorio (regla anti-parches fabricados).",
+      help: "Comprueba el parche contra el repositorio sin aplicarlo. Que aplique no garantiza que corrija el problema ni sustituye las pruebas.",
       category: "operations",
       script_rel: "scripts/patch_validator.py",
       available: cPatch.available,
@@ -692,6 +700,7 @@ export function listOperationalActions(workspaceRoot: string): OperationalAction
         {
           name: "patch_text",
           label: "Diff unificado (--- a/... +++ b/... @@ ... @@)",
+          help: "Pega el diff completo con rutas y hunks reales. El validador solo comprueba si Git puede aplicarlo; no edita archivos.",
           type: "textarea",
           default: "",
           placeholder: "--- a/README.md\n+++ b/README.md\n@@ -1,1 +1,1 @@\n...",
@@ -702,6 +711,7 @@ export function listOperationalActions(workspaceRoot: string): OperationalAction
       id: "check_thresholds",
       title: "Evaluar Umbrales de Telemetría",
       description: "Evalúa latencia p95, tasa de error, costo por corrida y abstención contra .agent/thresholds.json.",
+      help: "Compara las métricas disponibles con los límites configurados. Una métrica sin datos no demuestra que el objetivo se cumpla.",
       category: "operations",
       script_rel: "scripts/check_thresholds.py",
       available: cThresh.available,
@@ -713,6 +723,7 @@ export function listOperationalActions(workspaceRoot: string): OperationalAction
       id: "check_prompts",
       title: "Validar Cabeceras de Prompts",
       description: "Verifica que todos los archivos de prompts/*.md tengan metadatos semver, owner, derived_from y last_reviewed válidos.",
+      help: "Comprueba las cabeceras y las rutas declaradas en los prompts del proyecto. Sin archivos de prompt informa NO EVALUADO; no evalúa la calidad ni la seguridad de sus instrucciones.",
       category: "operations",
       script_rel: "scripts/check_prompts.py",
       available: cPrompts.available,

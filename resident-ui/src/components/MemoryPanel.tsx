@@ -2,6 +2,7 @@
 
 import EmptyStateGuide from "@/components/EmptyStateGuide";
 import HelpTooltip from "@/components/HelpTooltip";
+import UsageGuide from "@/components/UsageGuide";
 import { useAgentStore } from "@/store/agentStore";
 
 export default function MemoryPanel() {
@@ -75,6 +76,11 @@ export default function MemoryPanel() {
         </form>
       </div>
 
+      <UsageGuide title="Cómo consultar la memoria" steps={[
+        "Escribe un project_id y pulsa Consultar para filtrar los recuerdos de PostgreSQL; vacío consulta los proyectos disponibles.",
+        "Los errores de PostgreSQL y Valkey se muestran por separado. Sin conexión no significa que la memoria esté vacía.",
+        "Las etiquetas CIERTO, PROBABLE e HIPÓTESIS son niveles registrados; revisa la evidencia antes de utilizar un recuerdo.",
+      ]} />
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1">
         <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-5 flex flex-col space-y-4">
           <div className="flex justify-between items-start gap-2">
@@ -103,10 +109,12 @@ export default function MemoryPanel() {
           )}
 
           <div className="space-y-3 overflow-y-auto flex-1">
-            {memories.length === 0 ? (
+            {memoryError.postgres ? (
+              <p className="text-xs text-zinc-400">No se pudo consultar la memoria; su contenido es desconocido.</p>
+            ) : memories.length === 0 ? (
               <EmptyStateGuide
-                title="Sin recuerdos en PostgreSQL todavía"
-                explanation="La tabla memory.agent_memory aún no tiene registros para este filtro (o PostgreSQL está apagado). Si ya tienes otro PostgreSQL en el puerto 5432, define POSTGRES_HOST_PORT=55432 en .env antes de levantar el Hub:"
+                title="Sin recuerdos disponibles para este filtro"
+                explanation="Si la conexión está disponible, consulta otro proyecto o revisa que el Hub esté iniciado. Si ya tienes otro PostgreSQL en el puerto 5432, define POSTGRES_HOST_PORT=55432 en .env antes de levantar el Hub:"
                 command="docker compose up -d --wait agent-db agent-cache && python3 -m agent memory"
               />
             ) : (
@@ -133,7 +141,7 @@ export default function MemoryPanel() {
               ))
             )}
 
-            {sessionSummaries.length > 0 && (
+            {!memoryError.postgres && sessionSummaries.length > 0 && (
               <div className="pt-2 border-t border-zinc-800 space-y-2">
                 <div className="text-xs font-mono font-bold text-zinc-300 uppercase">
                   Resúmenes de sesión (memory.session_summaries)
@@ -161,7 +169,7 @@ export default function MemoryPanel() {
             </div>
             <p className="text-xs text-zinc-400 font-mono mt-0.5">
               {services.valkey?.connected
-                ? `Conectado a ${services.valkey.host}:${services.valkey.port} · claves totales: ${valkeyDbSize ?? valkeyKeys.length}`
+                ? `Conectado a ${services.valkey.host}:${services.valkey.port} · claves totales: ${valkeyDbSize ?? "no disponible"}`
                 : "DESCONECTADO"}
             </p>
           </div>
@@ -173,7 +181,9 @@ export default function MemoryPanel() {
           )}
 
           <div className="space-y-2 overflow-y-auto flex-1 font-mono text-xs">
-            {valkeyKeys.length === 0 ? (
+            {memoryError.valkey ? (
+              <p className="text-zinc-400">No se pudo consultar la caché; sus claves son desconocidas.</p>
+            ) : valkeyKeys.length === 0 ? (
               <div className="p-4 border border-zinc-800 bg-zinc-950/40 rounded-lg text-zinc-400">
                 {services.valkey?.connected
                   ? "Valkey conectado, pero sin claves activas en este momento."

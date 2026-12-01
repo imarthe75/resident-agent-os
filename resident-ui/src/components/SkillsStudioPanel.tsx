@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import HelpTooltip from "@/components/HelpTooltip";
+import UsageGuide from "@/components/UsageGuide";
 
 interface ActionDependencyState {
   ready: boolean;
@@ -53,6 +54,7 @@ interface OperationalActionItem {
   id: string;
   title: string;
   description: string;
+  help: string;
   script_rel: string;
   available: boolean;
   missing_reason: string | null;
@@ -60,6 +62,7 @@ interface OperationalActionItem {
   inputs: Array<{
     name: string;
     label: string;
+    help: string;
     type: "text" | "textarea" | "boolean" | "number";
     placeholder?: string;
     default?: string | boolean | number;
@@ -561,6 +564,12 @@ export default function SkillsStudioPanel() {
 
       {aiOpen && (
         <div className="space-y-3 pt-2 border-t border-zinc-800">
+          <UsageGuide title="Cómo preparar el encargo y el borrador" steps={[
+            "Módulo o alcance identifica qué se documenta; notas contiene objetivos, audiencia y restricciones.",
+            "Archivos de contexto son rutas relativas separadas por coma. Incluye solo contenido autorizado: redactar con un proveedor externo puede enviarle ese contexto.",
+            "Incluir auditoría agrega su resumen; guardar encargo escribe en .agent/tasks/. El selector elige un proveedor configurado.",
+            "Armar encargo prepara texto para copiar; redactar invoca al proveedor y coloca el borrador en el editor. Revisa y valida el resultado antes de generar el documento.",
+          ]} />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs font-mono">
             <label className="space-y-1">
               <span className="text-zinc-400">Módulo o alcance</span>
@@ -728,26 +737,28 @@ export default function SkillsStudioPanel() {
       <div className="flex flex-wrap items-center gap-2 border-b border-zinc-800 pb-3">
         {(
           [
-            { id: "methodology", label: `📄 Metodología (${methodologySkills.length})` },
-            { id: "manuals", label: `📖 Manuales (${manualSkill ? 1 : 0})` },
-            { id: "theming", label: `🎨 Temas WCAG (${themeSkill ? 1 : 0})` },
-            { id: "security", label: `🛡️ Seguridad y Excel (${(codeAuditSkill ? 1 : 0) + (consolidationSkill ? 1 : 0)})` },
-            { id: "operations", label: `⚙️ Operación (${catalog?.operations.length ?? 0})` },
-            { id: "artifacts", label: `📦 Artefactos (${catalog?.recent_runs.length ?? 0})` },
-          ] as Array<{ id: StudioTab; label: string }>
+            { id: "methodology", label: `📄 Metodología (${methodologySkills.length})`, help: "Genera y verifica entregables a partir de las plantillas y datos disponibles." },
+            { id: "manuals", label: `📖 Manuales (${manualSkill ? 1 : 0})`, help: "Prepara manuales con evidencia del proyecto, reglas revisadas y capturas opcionales." },
+            { id: "theming", label: `🎨 Temas WCAG (${themeSkill ? 1 : 0})`, help: "Genera temas y comprueba el contraste de los colores configurados." },
+            { id: "security", label: `🛡️ Seguridad y Excel (${(codeAuditSkill ? 1 : 0) + (consolidationSkill ? 1 : 0)})`, help: "Valida y consolida resultados de auditoría en reportes y hojas de cálculo." },
+            { id: "operations", label: `⚙️ Operación (${catalog?.operations.length ?? 0})`, help: "Ejecuta utilidades locales del framework; consulta cada acción y sus efectos antes de usarla." },
+            { id: "artifacts", label: `📦 Artefactos (${catalog?.recent_runs.length ?? 0})`, help: "Consulta las ejecuciones recientes y descarga sus archivos generados." },
+          ] as Array<{ id: StudioTab; label: string; help: string }>
         ).map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setTab(item.id)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition cursor-pointer ${
-              tab === item.id
-                ? "bg-green-600 text-white"
-                : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800 border border-zinc-800"
-            }`}
-          >
-            {item.label}
-          </button>
+          <div key={item.id} className="inline-flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setTab(item.id)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition cursor-pointer ${
+                tab === item.id
+                  ? "bg-green-600 text-white"
+                  : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800 border border-zinc-800"
+              }`}
+            >
+              {item.label}
+            </button>
+            <HelpTooltip title={item.label} text={item.help} />
+          </div>
         ))}
       </div>
 
@@ -791,6 +802,12 @@ export default function SkillsStudioPanel() {
 
                   {activeMethSkill && (
                     <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-5 space-y-4">
+                      <UsageGuide title="Requisitos y opciones de metodología" steps={[
+                        "Paquete completo: indica proyecto y organización; genera borradores o esqueletos según el motor. Revisa pendientes y aplicabilidad antes de entregar.",
+                        "Filtrar busca plantillas; Plantilla/Código selecciona el contrato; Nombre de salida identifica el archivo generado.",
+                        "Carga la plantilla o ejemplo y sustitúyelo con evidencia real. Para Markdown, verifica la compuerta antes de generar el borrador o el final.",
+                        "En los contratos JSON, completa el payload y valida antes de generar. Los archivos descargables aparecen en el resultado y en Artefactos.",
+                      ]} />
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
                           <h2 className="text-sm font-bold text-zinc-100">{activeMethSkill.title}</h2>
@@ -1001,6 +1018,13 @@ export default function SkillsStudioPanel() {
               ) : (
                 <div className="space-y-4">
                   <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-5 space-y-4">
+                    <UsageGuide title="Requisitos y opciones del manual" steps={[
+                      "Cargar ejemplo llena reglas, payload y guion ilustrativos: reemplázalos con datos reales antes de entregar.",
+                      "Extraer evidencia requiere al menos una carpeta frontend o prefijos backend; la raíz backend es opcional y el lenguaje define la extensión.",
+                      "Prepara y valida las reglas contrastadas; la casilla de rutas comprueba sus referencias en el repositorio. Completa el payload y nombre de salida.",
+                      "Borrador genera una versión de trabajo; Manual Oficial usa reglas contrastadas y produce el documento y la hoja PQA. Sin reglas se genera un borrador.",
+                      "Capturas requieren URL HTTP(S), guion JSON y sidecar disponible; sin sesión solo para páginas que no necesiten autenticación.",
+                    ]} />
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <h2 className="text-sm font-bold text-zinc-100">{manualSkill.title}</h2>
@@ -1110,6 +1134,7 @@ export default function SkillsStudioPanel() {
                         <textarea
                           rows={12}
                           value={manualRulesMd}
+                          aria-label="Reglas contrastadas del manual"
                           onChange={(e) => setManualRulesMd(e.target.value)}
                           placeholder="Tabla de reglas RN-xx contrastadas contra el código…"
                           className="w-full bg-zinc-950 border border-zinc-700 rounded p-3 text-xs text-zinc-100 font-mono"
@@ -1145,6 +1170,7 @@ export default function SkillsStudioPanel() {
                         <textarea
                           rows={12}
                           value={manualPayloadJson}
+                          aria-label="Payload JSON del manual"
                           onChange={(e) => setManualPayloadJson(e.target.value)}
                           placeholder='{"modulo": "...", ...}'
                           className="w-full bg-zinc-950 border border-zinc-700 rounded p-3 text-xs text-zinc-100 font-mono"
@@ -1292,6 +1318,11 @@ export default function SkillsStudioPanel() {
                 </div>
               ) : (
                 <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-5 space-y-5">
+                  <UsageGuide title="Cómo configurar y generar el tema" steps={[
+                    "Los ejemplos cargan valores ilustrativos; reemplázalos por los del proyecto. Contraste bajo sirve para comprobar la validación.",
+                    "Nombre usa kebab-case; familia es la tipografía CSS, radio define el borde y selector identifica el modo oscuro.",
+                    "Cada color se puede elegir visualmente o escribir como hexadecimal. El generador produce archivos y verifica contraste; permitir contraste bajo no corrige la accesibilidad.",
+                  ]} />
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <h2 className="text-sm font-bold text-zinc-100">{themeSkill.title}</h2>
@@ -1371,6 +1402,7 @@ export default function SkillsStudioPanel() {
                         <div className="flex items-center gap-2">
                           <input
                             type="color"
+                            aria-label={`Elegir color ${key}`}
                             value={themeObj.colores[key]}
                             onChange={(e) =>
                               setThemeObj({
@@ -1382,6 +1414,7 @@ export default function SkillsStudioPanel() {
                           />
                           <input
                             type="text"
+                            aria-label={`Valor hexadecimal de ${key}`}
                             value={themeObj.colores[key]}
                             onChange={(e) =>
                               setThemeObj({
@@ -1435,6 +1468,13 @@ export default function SkillsStudioPanel() {
                   </h2>
                   <p className="text-xs text-zinc-400 mt-0.5">
                     Valida <code>hallazgos.json</code>, genera <code>resumen.md</code> + <code>matriz.csv</code> con plazos SLA y compara corridas.
+                  </p>
+                  <p className="text-xs text-zinc-300 mt-2">
+                    Requisito: una auditoría de código ya realizada y registrada en <code>hallazgos.json</code>.
+                    Esta acción no analiza el código. Prepara el archivo con la skill <code>auditoria-codigo</code>;
+                    consulta el formato y los ejemplos en <code>skills/auditoria-codigo/</code>.
+                    Selecciona el archivo en <code>data/</code> o pega su contenido abajo.
+                    Si proporcionas ambos, se usa el contenido pegado.
                   </p>
                 </div>
 
@@ -1503,10 +1543,12 @@ export default function SkillsStudioPanel() {
                     Comparar dos corridas (anterior vs actual)
                   </summary>
                   <div className="mt-3 space-y-2">
+                    <p className="text-zinc-400">Requiere dos archivos de hallazgos de la misma auditoría: la corrida anterior y la actual. Pega el contenido de cada uno.</p>
                     <textarea
                       rows={3}
                       value={auditPrevJson}
                       onChange={(e) => setAuditPrevJson(e.target.value)}
+                      aria-label="Hallazgos de la corrida anterior"
                       placeholder="JSON corrida anterior…"
                       className="w-full bg-zinc-950 border border-zinc-700 rounded p-2 text-zinc-100"
                     />
@@ -1514,6 +1556,7 @@ export default function SkillsStudioPanel() {
                       rows={3}
                       value={auditCurrJson}
                       onChange={(e) => setAuditCurrJson(e.target.value)}
+                      aria-label="Hallazgos de la corrida actual"
                       placeholder="JSON corrida actual…"
                       className="w-full bg-zinc-950 border border-zinc-700 rounded p-2 text-zinc-100"
                     />
@@ -1543,6 +1586,15 @@ export default function SkillsStudioPanel() {
                   <p className="text-xs text-zinc-400 mt-0.5">
                     Normaliza SARIF, construye Libro de Triage (<code>.xlsx</code>) y Matriz SLA con fórmulas.
                   </p>
+                  <ol className="list-decimal pl-4 space-y-1 text-xs text-zinc-300 mt-2">
+                    <li>Necesitas un reporte SARIF 2.1.0 de un escáner. Normalízalo y descarga <code>hallazgos_normalizados.json</code> del resultado.</li>
+                    <li>Pega su contenido para generar el libro de triage; descarga también el <code>matriz.json</code> que produce.</li>
+                    <li>Revisa las clasificaciones y responsables, y pega <code>matriz.json</code> para generar la matriz SLA. Los datos no se transfieren automáticamente entre pasos.</li>
+                  </ol>
+                  <p className="text-xs text-amber-300 mt-2">
+                    El catálogo y los parámetros predeterminados son ejemplos, no decisiones ni responsables reales del proyecto.
+                    Revisa <code>pendientes.json</code> y los parámetros antes de entregar.
+                  </p>
                 </div>
 
                 {consolidationSkill && (
@@ -1558,11 +1610,13 @@ export default function SkillsStudioPanel() {
 
                 <div className="space-y-2 p-3 rounded bg-zinc-950 border border-zinc-800 text-xs font-mono">
                   <div className="font-bold text-cyan-300">1. Normalizar SARIF 2.1.0</div>
+                  <p className="text-zinc-400">Obligatorio: ruta al SARIF o su contenido JSON. Si proporcionas ambos, se usa el contenido pegado. El nombre identifica el repositorio en el resultado.</p>
                   <div className="grid grid-cols-2 gap-2">
                     <input
                       type="text"
                       value={sarifRepoLabel}
                       onChange={(e) => setSarifRepoLabel(e.target.value)}
+                      aria-label="Nombre del repositorio para SARIF"
                       placeholder="Nombre del repo"
                       className="bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-zinc-100"
                     />
@@ -1570,6 +1624,7 @@ export default function SkillsStudioPanel() {
                       type="text"
                       value={sarifPath}
                       onChange={(e) => setSarifPath(e.target.value)}
+                      aria-label="Ruta del archivo SARIF"
                       placeholder="Ruta relativa ej. data/semgrep.sarif"
                       className="bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-zinc-100"
                     />
@@ -1578,6 +1633,7 @@ export default function SkillsStudioPanel() {
                     rows={3}
                     value={sarifRaw}
                     onChange={(e) => setSarifRaw(e.target.value)}
+                    aria-label="Contenido JSON del reporte SARIF"
                     placeholder="O pega aquí el JSON SARIF…"
                     className="w-full bg-zinc-900 border border-zinc-700 rounded p-2 text-zinc-100"
                   />
@@ -1598,37 +1654,40 @@ export default function SkillsStudioPanel() {
                 </div>
 
                 <div className="space-y-2 p-3 rounded bg-zinc-950 border border-zinc-800 text-xs font-mono">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-green-300">2. Libro de Triage y Matriz SLA (.xlsx)</span>
+                  <div className="font-bold text-green-300">2. Libro de Triage y Matriz SLA (.xlsx)</div>
+                  <label className="block space-y-1">
+                    <span className="text-zinc-300">Título del sistema</span>
+                    <span className="block text-zinc-400">Identifica el sistema en el libro de triage; usa un nombre que puedas compartir en el reporte.</span>
                     <input
                       type="text"
                       value={consolTitulo}
                       onChange={(e) => setConsolTitulo(e.target.value)}
                       aria-label="Título del sistema"
-                      className="bg-zinc-900 border border-zinc-700 rounded px-2 py-0.5 text-zinc-100 w-32"
+                      className="block bg-zinc-900 border border-zinc-700 rounded px-2 py-0.5 text-zinc-100 w-full"
                     />
-                  </div>
-                  <textarea
-                    rows={3}
-                    value={consolHallazgos}
-                    onChange={(e) => setConsolHallazgos(e.target.value)}
-                    placeholder="Hallazgos normalizados JSON (para Libro de Triage)…"
-                    className="w-full bg-zinc-900 border border-zinc-700 rounded p-2 text-zinc-100"
-                  />
-                  <textarea
-                    rows={2}
-                    value={consolCatalogo}
-                    onChange={(e) => setConsolCatalogo(e.target.value)}
-                    placeholder="Catálogo de causas raíz JSON (vacío = usa catalogo_ejemplo.json)…"
-                    className="w-full bg-zinc-900 border border-zinc-700 rounded p-2 text-zinc-100"
-                  />
-                  <textarea
-                    rows={2}
-                    value={consolMatriz}
-                    onChange={(e) => setConsolMatriz(e.target.value)}
-                    placeholder="matriz.json (para generar Matriz de Seguimiento SLA .xlsx)…"
-                    className="w-full bg-zinc-900 border border-zinc-700 rounded p-2 text-zinc-100"
-                  />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-zinc-300">Hallazgos normalizados JSON — obligatorio para el libro</span>
+                    <span className="block text-zinc-400">Pega el contenido de <code>hallazgos_normalizados.json</code> generado en el paso 1.</span>
+                    <textarea aria-label="Hallazgos normalizados JSON — obligatorio para el libro" rows={3} value={consolHallazgos} onChange={(e) => setConsolHallazgos(e.target.value)}
+                      placeholder="Contenido de hallazgos_normalizados.json"
+                      className="w-full bg-zinc-900 border border-zinc-700 rounded p-2 text-zinc-100" />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-zinc-300">Catálogo de causas raíz JSON — opcional para el libro</span>
+                    <span className="block text-zinc-400">Vacío usa <code>catalogo_ejemplo.json</code>; el analista debe revisar sus decisiones para este proyecto.</span>
+                    <textarea aria-label="Catálogo de causas raíz JSON — opcional para el libro" rows={2} value={consolCatalogo} onChange={(e) => setConsolCatalogo(e.target.value)}
+                      placeholder="Contenido del catálogo del proyecto"
+                      className="w-full bg-zinc-900 border border-zinc-700 rounded p-2 text-zinc-100" />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-zinc-300">matriz.json — obligatorio para la matriz SLA</span>
+                    <span className="block text-zinc-400">Pega el contenido del <code>matriz.json</code> generado con el libro de triage, después de revisarlo.</span>
+                    <textarea aria-label="matriz.json — obligatorio para la matriz SLA" rows={2} value={consolMatriz} onChange={(e) => setConsolMatriz(e.target.value)}
+                      placeholder="Contenido de matriz.json"
+                      className="w-full bg-zinc-900 border border-zinc-700 rounded p-2 text-zinc-100" />
+                  </label>
+                  <p className="text-zinc-400">La matriz SLA usa <code>assets/params_plantilla.json</code>; esta pantalla no permite cambiar esos parámetros. Para utilizar los del proyecto, ejecuta el generador indicado en la documentación de la skill.</p>
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
@@ -1675,7 +1734,10 @@ export default function SkillsStudioPanel() {
                   >
                     <div className="space-y-2">
                       <div className="flex items-start justify-between gap-2">
-                        <h3 className="text-sm font-bold text-zinc-100">{op.title}</h3>
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-sm font-bold text-zinc-100">{op.title}</h3>
+                          <HelpTooltip title={op.title} text={op.help} />
+                        </div>
                         <span
                           className={`px-2 py-0.5 rounded border text-[10px] font-mono ${
                             op.available
@@ -1743,6 +1805,10 @@ export default function SkillsStudioPanel() {
                                   />
                                 </label>
                               )}
+                              <div className="mt-1 flex items-center gap-1">
+                                <span className="text-zinc-400">Ayuda</span>
+                                <HelpTooltip title={inp.label} text={inp.help} />
+                              </div>
                             </div>
                           ))}
                         </div>
@@ -1772,6 +1838,10 @@ export default function SkillsStudioPanel() {
           {/* ================= TAB 6: HISTORIAL DE ARTEFACTOS ================= */}
           {tab === "artifacts" && (
             <div className="space-y-3">
+              <UsageGuide title="Cómo revisar y descargar resultados" steps={[
+                "Cada ejecución muestra estado, hora y duración; OK indica que el proceso terminó correctamente, no que un humano haya aprobado el contenido.",
+                "Selecciona un archivo para descargarlo. Los resultados se guardan en data/generated/ y pueden contener información sensible.",
+              ]} />
               {(catalog?.recent_runs || []).length === 0 ? (
                 <div className="p-6 bg-zinc-900 border border-zinc-800 rounded-lg text-xs font-mono text-zinc-400">
                   Aún no hay artefactos generados en <code>data/generated/</code>. Ejecuta cualquier generador o acción para ver aquí sus archivos descargables.

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "resident-agent-os"
-version = "1.0.14"
+version = "1.0.15"
 description = "Provider-agnostic Resident Agent OS: unified CLI (ros), local MCP server, Hub-and-Spoke memory, verifiers, and fleet observability."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -14,6 +14,7 @@ dependencies = [
     "numpy>=1.26.0",
     "pydantic>=2.6.0",
     "python-dotenv>=1.0.0",
+    "PyYAML>=6.0",
 ]
 
 [project.scripts]

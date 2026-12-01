@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import HelpTooltip from "@/components/HelpTooltip";
+import UsageGuide from "@/components/UsageGuide";
 
 interface PublicSettingItem {
   key: string;
@@ -60,7 +61,7 @@ const GROUPS: Array<{
     subtitle: "Configura uno o varios proveedores para habilitar «Redactar borrador con LLM» y la generación asistida en lote en /studio.",
     guideTitle: "Cómo habilitar borradores asistidos por IA en /studio",
     guideSteps: [
-      "Sin LLM configurado, /studio igual funciona al 100% en modo determinista (generación de .docx, hojas PQA, prompts copiables y paquetes de metodología basados en el repositorio).",
+      "Sin LLM configurado, las acciones deterministas de /studio pueden usarse si están instaladas sus dependencias; la redacción asistida por IA no está disponible.",
       "Para borradores locales sin salir de tu red: levanta Ollama en tu equipo y define OLLAMA_HOST=http://host.docker.internal:11434 + OLLAMA_MODEL=qwen2.5-coder:14b.",
       "Para proveedores en la nube o proxy corporativo (LiteLLM/vLLM/OpenAI/Anthropic/Gemini): pega la API key y guarda; se cifra en disco con AES-256-GCM (permisos 0600) y nunca regresa al navegador.",
     ],
@@ -252,6 +253,11 @@ export default function SettingsPanel() {
               text="Guarda variables de Centinela, proveedores LLM, sidecar Playwright y telemetría fuera de Git (en data/runtime-config.json). Las API keys y tokens se cifran en disco con AES-256-GCM y la API nunca los devuelve al navegador. Se aplican al instante sin reiniciar contenedores."
             />
           </div>
+          <UsageGuide title="Cómo modificar y comprobar la configuración" steps={[
+            "Edita los campos y pulsa Guardar cambios; un campo secreto vacío conserva el valor anterior. Si se exige, introduce el token administrador para guardar.",
+            "La papelera elimina el valor guardado desde la interfaz: si existe en el entorno, se vuelve a usar ese valor.",
+            "Probar conexión usa la configuración guardada, no los cambios pendientes. Cada sección incluye una guía con requisitos adicionales.",
+          ]} />
           <p className="text-xs text-zinc-400 mt-0.5">
             Secretos cifrados en disco (<code className="text-zinc-300">AES-256-GCM</code>, permisos <code className="text-zinc-300">0600</code>, fuera del repositorio) y aplicados en caliente a <code className="text-zinc-300">/studio</code> y <code className="text-zinc-300">/audit</code>.
           </p>

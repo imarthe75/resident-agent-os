@@ -160,11 +160,11 @@ export function getPaths() {
 }
 
 export function readFrameworkVersion(workspaceRoot: string): string | null {
-  const versionPath = path.join(workspaceRoot, "VERSION");
+  const versionPath = path.join(workspaceRoot, "agent", "version.py");
   if (!fs.existsSync(versionPath)) return null;
-
-  const version = fs.readFileSync(versionPath, "utf-8").trim();
-  if (!/^\d+\.\d+\.\d+$/.test(version)) {
+  const contents = fs.readFileSync(versionPath, "utf-8");
+  const version = contents.match(/^__version__\s*=\s*["'](\d+\.\d+\.\d+)["']\s*$/m)?.[1];
+  if (!version) {
     console.error(`[agentData] Invalid framework version in ${versionPath}`);
     return null;
   }

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import EmptyStateGuide from "@/components/EmptyStateGuide";
 import HelpTooltip from "@/components/HelpTooltip";
+import UsageGuide from "@/components/UsageGuide";
 
 interface VerifierItem {
   verifier: string;
@@ -81,7 +82,7 @@ const VERIFIER_HELP: Record<string, { label: string; help: string }> = {
   },
   no_stubs: {
     label: "Sin código simulado ni TODOs",
-    help: "Detecta funciones vacías (pass), TODOs pendientes o respuestas falsas hardcodeadas en código de aplicación. Garantiza entregas reales.",
+    help: "Busca funciones vacías, TODOs y respuestas simuladas mediante comprobaciones estáticas. Pasar esta revisión no garantiza que toda la lógica sea real.",
   },
   tests_isolated: {
     label: "Pruebas aisladas",
@@ -220,11 +221,11 @@ export default function VerifiersPanel() {
               className="accent-green-500"
             />
             <span>Incluir red (versions/deps)</span>
-            <HelpTooltip
-              title="Verificadores con red"
-              text="Por defecto se ejecutan solo verificadores locales rápidos. Marca esta casilla para incluir también versions_current y dependencies_current consultando registros oficiales públicos."
-            />
           </label>
+          <HelpTooltip
+            title="Verificadores con red"
+            text="Por defecto se ejecutan solo verificadores locales rápidos. Marca esta casilla para incluir también versions_current y dependencies_current consultando registros oficiales públicos."
+          />
           <button
             type="button"
             disabled={running}
@@ -234,6 +235,10 @@ export default function VerifiersPanel() {
             {running ? "Ejecutando verificadores…" : "▶ Ejecutar verificadores"}
           </button>
         </div>
+        <UsageGuide title="Cómo usar los verificadores" steps={[
+          "Ejecutar verificadores actualiza el reporte; incluir red habilita consultas a registros para versiones y dependencias.",
+          "Filtra por estado o busca por nombre o detalle; Detalles muestra la evidencia disponible. NO_EVALUADO no equivale a cumplir.",
+        ]} />
       </div>
 
       {error && (
@@ -243,7 +248,7 @@ export default function VerifiersPanel() {
       )}
 
       {/* Tarjetas resumen */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      {data?.available && <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-4">
           <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400 uppercase">
             <span>CUMPLE</span>
@@ -263,7 +268,7 @@ export default function VerifiersPanel() {
         <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-4">
           <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400 uppercase">
             <span>NO_EVALUADO</span>
-            <HelpTooltip title="NO_EVALUADO" text="Controles que no aplican a este repositorio (por ejemplo, endpoints Spring en un proyecto solo Python). Nunca se disfrazan como CUMPLE." />
+            <HelpTooltip title="NO_EVALUADO" text="Comprobaciones que no se pudieron evaluar o no aplican. Consulta el detalle para conocer el motivo; no equivalen a CUMPLE." />
           </div>
           <div className="text-2xl font-black text-zinc-300 mt-1">{data?.counts.no_evaluado ?? 0}</div>
         </div>
@@ -276,7 +281,7 @@ export default function VerifiersPanel() {
             {data?.generated_at ? new Date(data.generated_at).toLocaleString("es-MX") : "Sin ejecutar"}
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Tabla de verificadores */}
       {!data || !data.available ? (
@@ -307,6 +312,7 @@ export default function VerifiersPanel() {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              aria-label="Buscar verificador o archivo"
               placeholder="Buscar verificador o archivo…"
               className="bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-1.5 text-xs font-mono text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-green-500 w-64"
             />
