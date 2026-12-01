@@ -2,6 +2,10 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.14 (2026-11-30)
+- **Panel:** las fechas de telemetría se muestran en la zona horaria local del navegador; la barra lateral identifica el framework como Resident Agent OS y obtiene la versión desde `VERSION`.
+- Pruebas de regresión para conversión de hora local y lectura de la versión canónica.
+
 ## 1.0.13 (2026-11-30)
 - **Exclusión del kit de agente en auditorías de proyectos consumidores (`verifiers/checks.py`, `scripts/micro_audit.py`):**
   - Se excluyen `.agents/`, `.claude/`, `.agent/`, `.cursor/`, `.opencode/`, `.gemini/`, `.codex/` y, en proyectos consumidores (no el propio `resident-agent-os`), las carpetas/archivos instalados del kit (`skills/`, `verifiers/`, `agent/`, `memory/`, `resident-ui/`, `agents/`, `commands/`, `hooks/`, `rules/`, `sql/agent_memory.sql`) para evitar falsos positivos y módulos fantasma (`agents`, `claude`, `agent`) en `/audit`.

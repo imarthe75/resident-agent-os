@@ -87,7 +87,7 @@ const NAV_ITEMS = [
 
 export default function Sidebar() {
   const pathname = usePathname();
-  const { services } = useAgentStore();
+  const { services, frameworkVersion } = useAgentStore();
 
   const renderService = (label: string, svc: typeof services.valkey) => {
     if (!svc) return <div className="text-zinc-400">{label}: comprobando…</div>;
@@ -102,8 +102,10 @@ export default function Sidebar() {
     <aside className="w-68 bg-zinc-900 border-r border-zinc-800 p-5 flex flex-col justify-between h-full shrink-0">
       <div className="space-y-6">
         <div>
-          <h2 className="text-xl font-black tracking-wider text-green-400">RESIDENT OS</h2>
-          <p className="text-xs text-zinc-400 font-mono mt-1">Observabilidad y Control</p>
+          <h2 className="text-xl font-black tracking-wider text-green-400">RESIDENT AGENT OS</h2>
+          <p className="text-xs text-zinc-400 font-mono mt-1">
+            v{frameworkVersion || "versión no disponible"} · Observabilidad y Control
+          </p>
         </div>
         <nav aria-label="Navegación principal" className="space-y-1">
           {NAV_ITEMS.map((item) => {

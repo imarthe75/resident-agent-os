@@ -5,6 +5,7 @@ import Console from "@/components/Console";
 import EmptyStateGuide from "@/components/EmptyStateGuide";
 import HelpTooltip from "@/components/HelpTooltip";
 import LiveTrace from "@/components/LiveTrace";
+import { formatLocalDateTime } from "@/lib/dateTime";
 import { useAgentStore } from "@/store/agentStore";
 
 export default function Dashboard() {
@@ -279,11 +280,12 @@ export default function Dashboard() {
             </div>
             <div className="p-3 border border-zinc-800 bg-zinc-950/40 rounded-lg flex items-start justify-between gap-2">
               <div>
-                <span className="text-zinc-400">Último evento:</span> {summary?.last_event_at || "sin eventos"}
+                <span className="text-zinc-400">Último evento:</span>{" "}
+                {summary?.last_event_at ? formatLocalDateTime(summary.last_event_at) : "sin eventos"}
               </div>
               <HelpTooltip
                 title="Último evento"
-                text="Fecha y hora de la última línea registrada en .agent/telemetry/events.jsonl. Te ayuda a confirmar si el agente estuvo activo recientemente."
+                text="Fecha y hora de la última línea registrada en .agent/telemetry/events.jsonl, convertida a la zona horaria local del navegador. Te ayuda a confirmar si el agente estuvo activo recientemente."
               />
             </div>
             <div className="p-3 border border-zinc-800 bg-zinc-950/40 rounded-lg flex items-start justify-between gap-2">

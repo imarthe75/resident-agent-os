@@ -146,6 +146,7 @@ export interface AgentStoreState {
   loading: boolean;
   error: string | null;
   lastSyncAt: string | null;
+  frameworkVersion: string | null;
   sseConnected: boolean;
   agentDir: string;
   machineState: Record<string, unknown> | null;
@@ -185,6 +186,7 @@ export const useAgentStore = create<AgentStoreState>((set, get) => ({
   loading: true,
   error: null,
   lastSyncAt: null,
+  frameworkVersion: null,
   sseConnected: false,
   agentDir: "",
   machineState: null,
@@ -215,6 +217,7 @@ export const useAgentStore = create<AgentStoreState>((set, get) => ({
         loading: false,
         error: null,
         lastSyncAt: data.timestamp || new Date().toISOString(),
+        frameworkVersion: typeof data.frameworkVersion === "string" ? data.frameworkVersion : null,
         agentDir: data.agentDir || "",
         machineState: data.machineState || null,
         specs: Array.isArray(data.specs) ? data.specs : [],
