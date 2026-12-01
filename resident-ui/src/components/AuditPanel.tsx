@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import EmptyStateGuide from "@/components/EmptyStateGuide";
 import HelpTooltip from "@/components/HelpTooltip";
+import UsageGuide from "@/components/UsageGuide";
 
 interface AuditFinding {
   id: string;
@@ -237,11 +238,11 @@ export default function AuditPanel() {
               className="rounded border-zinc-600 bg-zinc-900 accent-green-500"
             />
             <span>Incluir red (versiones/deps)</span>
-            <HelpTooltip
-              title="Comprobación con red"
-              text="Consulta registros oficiales (npm, PyPI, Maven, Docker) para detectar versiones y dependencias desactualizadas."
-            />
           </label>
+          <HelpTooltip
+            title="Comprobación con red"
+            text="Consulta registros oficiales (npm, PyPI, Maven, Docker) para detectar versiones y dependencias desactualizadas."
+          />
 
           <label className="flex items-center gap-2 text-xs font-mono text-zinc-300 cursor-pointer">
             <input
@@ -251,11 +252,11 @@ export default function AuditPanel() {
               className="rounded border-zinc-600 bg-zinc-900 accent-green-500"
             />
             <span>Herramientas instaladas</span>
-            <HelpTooltip
-              title="Herramientas externas opcionales"
-              text="Si semgrep, gitleaks o trivy están instalados en el entorno, los ejecuta automáticamente sin descargar nada. Si no están, los reporta como NO_INSTALADO."
-            />
           </label>
+          <HelpTooltip
+            title="Herramientas externas opcionales"
+            text="Si semgrep, gitleaks o trivy están instalados en el entorno, los ejecuta automáticamente sin descargar nada. Si no están, los reporta como NO_INSTALADO."
+          />
 
           <button
             type="button"
@@ -266,6 +267,11 @@ export default function AuditPanel() {
             {running ? "Auditando repositorio…" : "▶ Ejecutar Auditoría Local"}
           </button>
         </div>
+        <UsageGuide title="Cómo ejecutar y consultar la auditoría" steps={[
+          "Ejecutar Auditoría Local actualiza el reporte; incluir red consulta registros y herramientas instaladas habilita los analizadores externos disponibles.",
+          "Las pestañas muestran módulos, hallazgos, documentación, estándares y motores. En Hallazgos combina filtros y búsqueda para acotar la lista.",
+          "Copiar prompt copia la propuesta de corrección: revísala y protege el código antes de enviarla a un proveedor. Un control no evaluado no significa que cumpla.",
+        ]} />
       </div>
 
       {/* Aviso transparente de alcance y perfil ORG */}
@@ -293,7 +299,7 @@ export default function AuditPanel() {
       )}
 
       {/* Tarjetas KPI */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      {data?.available && <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-4">
           <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400 uppercase">
             <span>Hallazgos Totales</span>
@@ -371,7 +377,7 @@ export default function AuditPanel() {
             {data?.generated_at ? new Date(data.generated_at).toLocaleString("es-MX") : "Sin ejecutar"}
           </div>
         </div>
-      </div>
+      </div>}
 
       {!data || !data.available ? (
         <EmptyStateGuide
@@ -537,6 +543,7 @@ export default function AuditPanel() {
 
                 <input
                   type="text"
+                  aria-label="Buscar regla, archivo o remediación"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Buscar regla, archivo o remediación…"

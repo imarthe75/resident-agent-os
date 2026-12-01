@@ -3,6 +3,8 @@
 import { Fragment, useState } from "react";
 import EmptyStateGuide from "@/components/EmptyStateGuide";
 import HelpTooltip from "@/components/HelpTooltip";
+import UsageGuide from "@/components/UsageGuide";
+import { formatLocalDateTime } from "@/lib/dateTime";
 import { FleetRepoRow, useAgentStore } from "@/store/agentStore";
 
 function formatDriftLabel(r: FleetRepoRow): { label: string; className: string } {
@@ -58,11 +60,16 @@ export default function FleetPanel() {
               text="Concentra la salud de varios proyectos que usan Resident Agent OS en una sola tabla. Haz clic sobre el nombre de cualquier repositorio para desplegar el detalle completo de verificadores fallidos, deriva, dependencias y telemetría."
             />
           </div>
+          <UsageGuide title="Cómo consultar el reporte de flota" steps={[
+            "Recargar reporte vuelve a leer el archivo existente; no ejecuta un análisis nuevo.",
+            "Selecciona un repositorio para desplegar sus detalles. Copiar auditoría prepara el comando para ejecutarlo manualmente.",
+            "Consulta la fecha y los estados no evaluados: un reporte antiguo o sin comprobaciones no demuestra que la flota esté al día.",
+          ]} />
           <p className="text-xs text-zinc-400 mt-0.5">
             Haz clic en el nombre de un repositorio para expandir el detalle de sus verificadores, deriva, dependencias y telemetría.
           </p>
           <p className="text-xs font-mono text-zinc-500 mt-1">
-            {fleet?.generated_at ? `Reporte generado: ${fleet.generated_at}` : "Sin reporte de flota cargado todavía"}
+            {fleet?.generated_at ? `Reporte generado: ${formatLocalDateTime(fleet.generated_at)}` : "Sin reporte de flota cargado todavía"}
           </p>
         </div>
         <button
@@ -103,7 +110,7 @@ export default function FleetPanel() {
                   <span>Con deriva</span>
                   <HelpTooltip
                     title="Deriva del framework"
-                    text="Número de repositorios cuyas reglas, hooks o skills quedaron en una versión anterior o modificados respecto al framework base. En 0 (verde) todos están sincronizados."
+                    text="Número de repositorios con deriva detectada respecto al framework base. Un 0 no confirma sincronización cuando hay repositorios no evaluados."
                   />
                 </div>
                 <div className={`text-2xl font-black mt-1 ${(fleet.totals.drifted ?? 0) > 0 ? "text-yellow-400" : "text-green-400"}`}>
@@ -115,7 +122,7 @@ export default function FleetPanel() {
                   <span>Verificadores NO_CUMPLE</span>
                   <HelpTooltip
                     title="Verificadores NO_CUMPLE"
-                    text="Total de comprobaciones automáticas fallidas (seguridad, llaves UUID, sin código simulado, observabilidad). En 0 (verde) todo cumple; en rojo bloquea la entrega."
+                    text="Total de comprobaciones automáticas fallidas. Un 0 no acredita los verificadores no evaluados; revisa el detalle de cada repositorio."
                   />
                 </div>
                 <div className={`text-2xl font-black mt-1 ${(fleet.totals.verifiers_no_cumple ?? 0) > 0 ? "text-red-400" : "text-green-400"}`}>

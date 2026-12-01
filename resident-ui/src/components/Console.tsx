@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import HelpTooltip from "@/components/HelpTooltip";
+import UsageGuide from "@/components/UsageGuide";
+import { formatLocalTime } from "@/lib/dateTime";
 import { useAgentStore } from "@/store/agentStore";
 
 export default function Console() {
@@ -63,6 +65,10 @@ export default function Console() {
 
   return (
     <div className="bg-zinc-950 border border-zinc-800 rounded-lg overflow-hidden flex flex-col h-64">
+      <UsageGuide title="Opciones de telemetría" steps={[
+        "Nivel y fase filtran eventos; Buscar compara el texto con evento, fuente, fase, skill, resultado y sesión.",
+        "Pausar scroll detiene el desplazamiento automático, no la recepción de eventos. Exportar JSONL descarga únicamente los eventos filtrados; revisa su contenido antes de compartirlo.",
+      ]} />
       <div className="bg-zinc-900 border-b border-zinc-800 px-4 py-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="text-xs font-mono font-bold text-zinc-200">
@@ -136,7 +142,7 @@ export default function Console() {
 
       <div
         ref={consoleRef}
-        className="flex-1 p-4 overflow-y-auto font-mono text-xs text-green-400 space-y-1 bg-black"
+        className="flex-1 min-h-0 p-4 overflow-y-auto font-mono text-xs text-green-400 space-y-1 bg-black"
       >
         {filtered.length === 0 ? (
           <div className="text-zinc-400">
@@ -146,7 +152,7 @@ export default function Console() {
           </div>
         ) : (
           filtered.map((ev, i) => {
-            const ts = ev.timestamp ? ev.timestamp.slice(11, 19) : "--:--:--";
+            const ts = ev.timestamp ? formatLocalTime(ev.timestamp) : "--:--:--";
             const color =
               ev.outcome === "error" || ev.outcome === "syntax_error" || ev.level === "ERROR"
                 ? "text-red-400"
@@ -166,7 +172,7 @@ export default function Console() {
                 <span className="text-zinc-500 mr-2">[{ts}]</span>
                 <span className="text-zinc-300 mr-2">[{ev.source}:{ev.phase || "-"}]</span>
                 <span>{ev.event}</span>
-                <span className="text-zinc-400 ml-2">({ev.outcome || "ok"})</span>
+                <span className="text-zinc-400 ml-2">({ev.outcome || "sin resultado"})</span>
                 {extra && <span className="text-zinc-400 ml-2">{extra}</span>}
               </div>
             );

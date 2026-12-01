@@ -7,18 +7,25 @@ import { useAgentStore } from "@/store/agentStore";
 
 const NAV_ITEMS = [
   {
+    name: "👥 Espacios por Rol",
+    path: "/roles",
+    helpTitle: "Espacios por Rol",
+    helpText:
+      "Consulta evidencia existente para gestión, análisis, QA, datos, seguridad, operaciones y arquitectura. El selector de rol no restringe el acceso.",
+  },
+  {
     name: "🤖 Núcleo del Agente",
     path: "/dashboard",
     helpTitle: "Núcleo del Agente",
     helpText:
-      "Tablero principal: muestra en vivo la velocidad, errores, ahorro de tokens, el paso a paso del ciclo del agente y los últimos eventos registrados. Si todo está en verde o SIN_DATOS, no hay alertas.",
+      "Tablero principal: muestra las métricas y eventos disponibles. SIN_DATOS significa que no hay evidencia suficiente, no que todo esté correcto.",
   },
   {
     name: "🛰 Monitor de Flota",
     path: "/fleet",
     helpTitle: "Monitor de Flota",
     helpText:
-      "Vista general de todos los proyectos que usan este framework. Te dice de un vistazo qué repositorios están al día y cuáles tienen reglas desactualizadas o verificadores en rojo.",
+      "Consulta los proyectos incluidos en el reporte de flota disponible y sus verificaciones. Un proyecto que no aparece no necesariamente fue revisado.",
   },
   {
     name: "🛡️ Compuertas y Verificadores",
@@ -99,12 +106,12 @@ export default function Sidebar() {
   };
 
   return (
-    <aside className="w-68 bg-zinc-900 border-r border-zinc-800 p-5 flex flex-col justify-between h-full shrink-0">
+    <aside className="w-68 bg-zinc-900 border-r border-zinc-800 p-5 flex flex-col justify-between h-full shrink-0 overflow-y-auto">
       <div className="space-y-6">
         <div>
           <h2 className="text-xl font-black tracking-wider text-green-400">RESIDENT AGENT OS</h2>
           <p className="text-xs text-zinc-400 font-mono mt-1">
-            v{frameworkVersion || "versión no disponible"} · Observabilidad y Control
+            {frameworkVersion ? `v${frameworkVersion}` : "versión no disponible"} · Observabilidad y Control
           </p>
         </div>
         <nav aria-label="Navegación principal" className="space-y-1">
@@ -133,7 +140,7 @@ export default function Sidebar() {
           <span>Entorno: Local Soberano</span>
           <HelpTooltip
             title="Entorno Local Soberano"
-            text="Todo corre en tu propia máquina o red interna (sin enviar código ni recuerdos a servicios externos). Verde significa servicio en línea; rojo indica que falta levantarlo."
+            text="Esta interfaz consulta los servicios configurados. Algunos proveedores o integraciones pueden ser externos: revisa la configuración y las políticas de datos antes de enviar información. Verde indica conexión; rojo indica que falló la comprobación."
             preferSide="top"
           />
         </div>

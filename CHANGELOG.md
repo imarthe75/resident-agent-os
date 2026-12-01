@@ -2,6 +2,13 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.15 (2026-12-01)
+- Vistas de evidencia local para gestión, análisis, QA, DBA, seguridad, operaciones y arquitectura. La selección de vista no concede permisos; las integraciones y la autorización por rol quedan pendientes.
+- Editor de ruteo de modelos, ayudas contextuales y estados explícitos cuando faltan eventos, reportes o conexiones. Las descripciones heurísticas integradas se muestran en español sin alterar reglas personalizadas.
+- El panel obtiene la versión del framework de `agent/version.py`, independientemente del archivo `VERSION` del proyecto.
+- Comparador de skills de solo lectura: contrasta archivos y renombres declarados; la revisión semántica y de estándares corresponde a una persona.
+- Validación de cabeceras de prompts sin éxito ficticio cuando no hay prompts; comentarios de columnas en memoria y particiones de auditoría.
+
 ## 1.0.14 (2026-11-30)
 - **Panel:** las fechas de telemetría se muestran en la zona horaria local del navegador; la barra lateral identifica el framework como Resident Agent OS y obtiene la versión desde `VERSION`.
 - Pruebas de regresión para conversión de hora local y lectura de la versión canónica.

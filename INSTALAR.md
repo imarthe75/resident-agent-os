@@ -17,13 +17,24 @@ Sigue estos pasos en orden. **No hagas commit, push ni instales dependencias**: 
 
 1. **Rama:** confirma que estás en una rama de trabajo, no en la principal; si no, pide a la persona que la cree, o créala con el nombre
    `chore/agent-os` si te lo autoriza.
+1b. **Skills existentes, antes de copiar o sincronizar:** ejecuta
+   `python3 <ruta del framework>/scripts/compare_project_skills.py --project . --distribution <ruta del framework>`.
+   Revisa cada skill existente en todas las rutas detectadas, incluidas las que no tienen coincidencia. El reporte compara archivos y
+   metadatos; solo identifica equivalencias por nombre y renombres declarados, y **no evalúa cumplimiento semántico**. Lee el contenido
+   y las reglas aplicables, identifica diferencias relevantes con archivo y línea, y presenta por skill `CUMPLE`, `NO CUMPLE` o
+   `NO EVALUADO` **por criterio revisado**, con evidencia y límites; no declares conformidad completa si faltan criterios. Busca también
+   posibles equivalencias de nombres distintos por su contenido; si no puedes
+   verificarlas, indica `NO EVALUADO`. No infieras cumplimiento por coincidencia de texto ni inventes equivalencias. Propón conservar,
+   combinar o reemplazar cada skill y espera la aprobación de la persona antes de modificarla o eliminarla.
 2. **Copiar sin sobrescribir:** copia a la raíz del proyecto `rules/`, `agents/`, `contexts/`, `verifiers/`, `templates/`, `scripts/hooks/`,
-   `scripts/latest_versions.py`, `scripts/outdated_dependencies.py`, `scripts/patch_validator.py`, `scripts/codebase-map.js`,
-   `scripts/sync_agent_dirs.py` y `.agent/versions-policy.json`; y `skills/estandares-desarrollo/templates/AGENTS.md` y `CLAUDE.md` como
+   `scripts/latest_versions.py`, `scripts/outdated_dependencies.py`, `scripts/patch_validator.py`, `scripts/check_prompts.py`, `scripts/codebase-map.js`,
+   `scripts/sync_agent_dirs.py`, `agent/version.py` y `.agent/versions-policy.json`; y `skills/estandares-desarrollo/templates/AGENTS.md` y `CLAUDE.md` como
    `AGENTS.md` y `CLAUDE.md`. Si un archivo ya existe, **no lo reemplaces**: anótalo como conflicto.
 3. **Skills, subagentes, comandos y hosts de IA (SSOT + proyección automática, agnóstico de proveedor):** copia `skills/` **una sola vez** a
    `.agents/skills/` (fuente única estándar leída nativamente por Antigravity, Gemini CLI, Codex, Cursor y OpenCode). No copies ni edites a
-   mano `.claude/skills/`, `.claude/agents/` ni `.claude/commands/`: sincronízalos desde las fuentes canónicas con
+   mano `.claude/skills/`, `.claude/agents/` ni `.claude/commands/`: primero revisa la deriva con `python3 scripts/sync_agent_dirs.py --target . --check`.
+   La sincronización puede sobrescribir archivos existentes con el mismo nombre: resuelve y aprueba cada conflicto antes de ejecutarla.
+   Después sincroniza desde las fuentes canónicas con
    `python3 scripts/sync_agent_dirs.py --target .` (o `ros sync-hosts --target .`, que además inyecta `model:` en `.claude/agents/*.md`
    según `.agent/model-routing.json` y detecta deriva con `--check`). Para conectar el servidor MCP local y generar la configuración del
    asistente que use el equipo (Claude, Gemini, Antigravity, Codex, Cursor, Copilot, OpenCode o genérico), corre

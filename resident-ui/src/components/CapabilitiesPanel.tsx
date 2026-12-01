@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import HelpTooltip from "@/components/HelpTooltip";
+import UsageGuide from "@/components/UsageGuide";
 
 interface CapabilitiesPayload {
   skills_source: string | null;
@@ -139,6 +140,11 @@ export default function CapabilitiesPanel() {
           {error}
         </div>
       )}
+      <UsageGuide title="Cómo buscar y usar las capacidades" steps={[
+        "Buscar filtra la pestaña actual por nombre, descripción o ruta. Skills, Comandos Slash y Reglas por Ruta muestran capacidades diferentes.",
+        "Ejecutar abre la skill disponible en el Studio. Encargo IA prepara una solicitud para una skill consultiva, sin ejecutarla automáticamente.",
+        "En Encargo IA indica módulo y objetivo; Generar prepara el texto y Copiar lo coloca en el portapapeles. Revísalo antes de compartirlo.",
+      ]} />
 
       <div className="flex flex-wrap items-center gap-2 border-b border-zinc-800 pb-3">
         <div
@@ -212,6 +218,7 @@ export default function CapabilitiesPanel() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <input
                   type="text"
+                  aria-label="Módulo o ruta objetivo del encargo"
                   value={assistantModule}
                   onChange={(e) => setAssistantModule(e.target.value)}
                   placeholder="Módulo o ruta objetivo (ej. facturación, src/api)"
@@ -219,6 +226,7 @@ export default function CapabilitiesPanel() {
                 />
                 <input
                   type="text"
+                  aria-label="Objetivo o criterio de aceptación del encargo"
                   value={assistantNotes}
                   onChange={(e) => setAssistantNotes(e.target.value)}
                   placeholder="Objetivo concreto o criterio de aceptación…"

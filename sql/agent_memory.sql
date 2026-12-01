@@ -121,6 +121,14 @@ CREATE TABLE IF NOT EXISTS memory.lessons (
 );
 COMMENT ON TABLE memory.lessons IS
     'Legacy lessons table. New code must use memory.agent_memory.';
+COMMENT ON COLUMN memory.lessons.id IS
+    'UUIDv7 primary key of the legacy lesson.';
+COMMENT ON COLUMN memory.lessons.content IS
+    'Text of a legacy lesson. New memories are written to memory.agent_memory.';
+COMMENT ON COLUMN memory.lessons.embedding IS
+    '1536-dimensional semantic vector for the legacy lesson content; NULL when no embedding was generated.';
+COMMENT ON COLUMN memory.lessons.created_at IS
+    'Time when the legacy lesson was created.';
 
 -- HNSW on lessons for backwards-compat searches
 CREATE INDEX IF NOT EXISTS ix_lessons__embedding_hnsw
@@ -143,6 +151,18 @@ ALTER TABLE memory.session_summaries
     ADD COLUMN IF NOT EXISTS project_id varchar(120) NOT NULL DEFAULT 'default';
 COMMENT ON TABLE memory.session_summaries IS
     'Operational session summaries (non-vector). Keeps memory.agent_memory and memory.lessons strictly for real embeddings.';
+COMMENT ON COLUMN memory.session_summaries.id IS
+    'UUIDv7 primary key of the session summary.';
+COMMENT ON COLUMN memory.session_summaries.project_id IS
+    'Project identifier used to scope the session summary.';
+COMMENT ON COLUMN memory.session_summaries.session_id IS
+    'Identifier of the session described by this summary.';
+COMMENT ON COLUMN memory.session_summaries.summary IS
+    'Text summary of the session.';
+COMMENT ON COLUMN memory.session_summaries.metrics IS
+    'Structured JSON metrics collected for the session.';
+COMMENT ON COLUMN memory.session_summaries.created_at IS
+    'Time when the session summary was created.';
 CREATE INDEX IF NOT EXISTS ix_session_summaries__project_id
     ON memory.session_summaries (project_id);
 CREATE INDEX IF NOT EXISTS ix_session_summaries__session_id
@@ -184,6 +204,18 @@ CREATE TABLE IF NOT EXISTS memory.log_auditoria (
 );
 COMMENT ON TABLE memory.log_auditoria IS
     'Operational audit log recording INSERT/UPDATE/DELETE mutations on memory schema tables.';
+COMMENT ON COLUMN memory.log_auditoria.id IS
+    'UUIDv7 primary key of the audit event.';
+COMMENT ON COLUMN memory.log_auditoria.table_name IS
+    'Name of the memory-schema table changed by the operation.';
+COMMENT ON COLUMN memory.log_auditoria.operation IS
+    'Row operation that fired the audit trigger: INSERT, UPDATE, or DELETE.';
+COMMENT ON COLUMN memory.log_auditoria.row_id IS
+    'UUID of the affected row; for DELETE, this is the UUID from the deleted row.';
+COMMENT ON COLUMN memory.log_auditoria.changed_by IS
+    'PostgreSQL user recorded as the actor for the change.';
+COMMENT ON COLUMN memory.log_auditoria.changed_at IS
+    'Timestamp when the audit event was recorded.';
 
 CREATE OR REPLACE FUNCTION memory.fn_audit_memory_changes()
 RETURNS trigger AS $$

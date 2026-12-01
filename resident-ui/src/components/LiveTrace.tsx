@@ -60,7 +60,7 @@ const OUTCOME_LABELS: Record<string, string> = {
   done: "completado",
   running: "en curso",
   failed: "fallido",
-  pending: "pendiente",
+  pending: "sin registro",
   ok: "correcto",
   error: "error",
   degraded: "degradado",
@@ -111,7 +111,7 @@ export default function LiveTrace({ traceOverride = null, sessionLabel = null }:
             </h3>
             <HelpTooltip
               title="Traza del Ciclo Cognitivo"
-              text="Lista ordenada de los pasos que sigue el agente en cada sesión: desde arrancar y leer reglas hasta ejecutar, verificar con pruebas y guardar su estado final. Verde = hecho, azul = en curso, rojo = falló, gris = pendiente."
+              text="Muestra solo fases registradas por el ciclo de Resident. Verde = registrada como terminada, azul = en curso, rojo = falló; gris = sin registro, no necesariamente pendiente. Acciones del Studio y hooks pueden tener eventos sin ejecutar el ciclo."
             />
           </div>
           <p className="text-xs text-zinc-400 font-mono mt-0.5">
@@ -122,9 +122,11 @@ export default function LiveTrace({ traceOverride = null, sessionLabel = null }:
         </div>
       </div>
       <div className="flex-1 space-y-2 overflow-y-auto">
-        {trace.length === 0 ? (
+        {trace.length === 0 || trace.every((phase) => phase.status === "pending") ? (
           <div className="text-xs font-mono text-zinc-400 p-4 border border-zinc-800 rounded-lg">
-            Sin eventos registrados todavía. Ejecuta ResidentAgentLoop o un hook para poblar la traza.
+            No hay fases del ciclo registradas para {sessionLabel ? "esta sesión" : "la última sesión"}.
+            Las acciones del Studio y los hooks pueden registrar eventos propios sin ejecutar el ciclo completo.
+            Sin esa telemetría no se puede determinar el estado de sus fases.
           </div>
         ) : (
           trace.map((t) => {

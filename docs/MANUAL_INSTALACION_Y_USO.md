@@ -42,6 +42,11 @@ Expand-Archive .\resident-agent-os_v*.zip -DestinationPath C:\tools\
 **Para un proyecto EXISTENTE:**
 > Lee `<ruta>/resident-agent-os/INSTALAR.md` y síguelo paso a paso para instalar Resident Agent OS en este proyecto. No hagas commit ni push; al terminar entrégame el reporte de conflictos, dependencias atrasadas y salida de `verifiers/run.py`.
 
+El agente debe inventariar las skills existentes, comparar sus archivos con la distribución y revisar su contenido frente a los estándares
+aplicables. La herramienta `scripts/compare_project_skills.py` no certifica cumplimiento: las equivalencias no detectadas y las reglas que
+no puedan verificarse quedan **NO EVALUADAS**. Se propone conservar, combinar o reemplazar cada skill y se espera aprobación antes de
+cambiarla; la sincronización de proyecciones puede sobrescribir archivos y requiere revisar los conflictos primero.
+
 *(Si tu organización usa una capa propia sobre este framework —p. ej. un kit corporativo con su metodología y reglas—, instálala después siguiendo su propio `INSTALAR.md`.)*
 
 ### Opción B — Por CLI unificada `ros` (agnóstica al proveedor de IA)
@@ -160,6 +165,7 @@ Abre en tu navegador: **`http://localhost:3000`**
 
 | Ruta | Qué muestra |
 | :--- | :--- |
+| `/roles` | Vistas de gestión, análisis, QA, DBA, seguridad, operaciones y arquitectura con especificaciones, ADR, próximos pasos de `STATE.md` y reportes locales existentes. La bitácora puede estar desactualizada; los verificadores no son pruebas ejecutadas ni una inspección de la base viva. CI y responsables no están conectados. El selector no es control de acceso. |
 | `/dashboard` | Estado vivo (`STATE.md`), traza de las 11 fases del bucle, **stream SSE en tiempo real** con filtros y exportación JSONL, las 4 señales de producción, ahorro real de tokens por hooks e historial seleccionable de sesiones. |
 | `/fleet` | Estado multi-repositorio (deriva del framework, verificadores, dependencias y telemetría) generado con `ros fleet --roots /ruta/a/repos --out data/fleet-status.json`. |
 | `/gates` | Compuertas y verificadores (`verifiers/run.py`), ejecución controlada bajo demanda, rutas públicas justificadas (`.agent/public-routes.txt`), compuertas de etapa (`.agent/gates/*.yml`) y salud de dependencias (`.agent/versions-policy.json` + `data/outdated-dependencies.json`). |
@@ -171,6 +177,51 @@ Abre en tu navegador: **`http://localhost:3000`**
 | `/memory` | Claves reales de Valkey (`SCAN`) y recuerdos/resúmenes en PostgreSQL filtrables por `project_id` global. |
 | `/debug` | Sonda de disponibilidad (`/api/health/ready`), diagnóstico del entorno (`ros doctor`, hosts de IA y deriva SSOT `.agents/` → `.claude/`), tabla de ruteo de subagentes/modelos, errores recientes y heurísticas. |
 | `/settings` | **Configuración del Entorno:** gestiona en caliente URL/token de Centinela, API keys de LLM (cifradas AES-256-GCM en `data/runtime-config.json`, nunca expuestas en claro), endpoint de Playwright y OTLP, con pruebas de conexión en vivo. |
+
+La barra lateral lee la versión de Resident instalada en el proyecto desde `agent/version.py`; no usa el archivo `VERSION` del proyecto.
+Si falta o es inválido, muestra «versión no disponible» en vez de adivinar.
+
+En `/studio`, los iconos «?» de las pestañas y de cada operación explican su
+alcance y sus parámetros. Las guías desplegables explican entradas, requisitos y
+efectos en metodología, manuales, temas y el asistente de redacción. En
+`/editor`, `/capabilities`, `/audit`, `/gates`, `/fleet`, `/specs`, `/settings`, `/debug`
+y la consola de telemetría hay guías para sus controles. Revisa qué información
+está autorizada antes de enviarla a un
+proveedor externo. Si «Validar Cabeceras de Prompts» indica que falta
+`scripts/check_prompts.py`, copia ese archivo desde la misma versión del
+framework o actualiza el kit instalado, sin sobrescribir cambios del proyecto.
+La acción valida los prompts del proyecto, no su calidad ni seguridad.
+Si no hay archivos de prompt (aparte de `README.md`), informa `NO EVALUADO`
+y devuelve código 2; una fecha de revisión debe existir en el calendario.
+
+En `/studio` → Seguridad, la auditoría sin escáner requiere un `hallazgos.json`
+preparado tras revisar el código; no ejecuta la revisión por sí sola. Para
+consolidar, normaliza un SARIF y usa el JSON resultante para generar el libro
+de triage; este produce `matriz.json` para la matriz SLA. Revisa las
+clasificaciones, los responsables y los parámetros de ejemplo antes de entregar.
+Los JSON no se transfieren automáticamente entre los pasos de la pantalla.
+
+La traza del dashboard muestra únicamente fases con eventos del ciclo de
+Resident en `.agent/telemetry/events.jsonl`. Una acción del Studio o un hook
+puede generar una sesión sin fases del ciclo; «sin registro» no significa que
+una fase esté pendiente ni demuestra que se haya ejecutado.
+
+En `/debug`, «Editar modelo por nivel y proveedor» cambia una entrada de
+`.agent/model-routing.json` y conserva un respaldo del archivo. Las opciones del
+desplegable provienen de la configuración existente; también se puede escribir
+un identificador. No se comprueba su disponibilidad ni las condiciones de uso
+del proveedor. El cambio afecta a todos los agentes y tareas de ese nivel.
+Para proyectarlo a los agentes de Claude se ejecuta manualmente
+`python3 scripts/sync_agent_dirs.py --target . --only agents`. La escritura
+usa la misma autorización que el editor de archivos.
+
+Para mostrar una ejecución local en la vista QA, genera un reporte JUnit UTF-8 en
+`data/qa/junit.xml` (por ejemplo, crea `data/qa/` y ejecuta `pytest --junitxml=data/qa/junit.xml`
+en un entorno de pruebas aislado). Solo se muestran conteos, no la salida de las pruebas.
+El archivo puede contener información sensible: mantenlo fuera de rutas públicas. El reporte
+puede estar desactualizado y no representa otras ejecuciones ni el estado de CI.
+La imagen de la interfaz incluye `defusedxml`; si se ejecuta fuera de Docker,
+el Python que usa `resident-ui` también debe tener ese paquete instalado.
 
 **Seguridad (`hostguard`, CSP y activos 100% locales):** `resident-ui` valida la cabecera `Host` contra `localhost`, `127.0.0.1`, `[::1]` y `resident-ui` (responde `403` ante otros hosts para prevenir DNS-rebinding), añade cabeceras CSP (`'unsafe-eval'` solo en `NODE_ENV !== "production"`, prohibido en producción), monta `.agent` y `data` fuera de `/app` (`/workspace/.agent` y `/workspace/data`) para evitar que Turbopack/Tailwind v4 escaneen volúmenes de BD, y sirve Monaco Editor 100% en local desde `/vs` sin peticiones a CDNs externos. Si lo despliegas en una intranet, agrega el hostname en `ROS_UI_ALLOWED_HOSTS=mi-host.interno` detrás de un proxy con autenticación.
 
