@@ -3,6 +3,7 @@ import path from "node:path";
 
 export interface JUnitReport {
   available: boolean;
+  file_modified_at?: string;
   total?: number;
   passed?: number;
   failed?: number;

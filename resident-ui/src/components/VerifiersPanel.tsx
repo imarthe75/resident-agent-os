@@ -66,7 +66,7 @@ const VERIFIER_HELP: Record<string, { label: string; help: string }> = {
   },
   audit_triggers: {
     label: "Triggers de auditoría",
-    help: "Revisa que cada tabla SQL tenga declarados los triggers de auditoría para saber quién creó o modificó cada registro.",
+    help: "Busca declaraciones de triggers de auditoría en archivos SQL. No comprueba que estén instalados ni que registren los datos correctos en una base viva.",
   },
   endpoints_auth: {
     label: "Autenticación en endpoints",
@@ -86,7 +86,7 @@ const VERIFIER_HELP: Record<string, { label: string; help: string }> = {
   },
   tests_isolated: {
     label: "Pruebas aisladas",
-    help: "Verifica que las pruebas no apunten a bases de datos de producción ni dejen datos basura fuera de transacciones desechables.",
+    help: "Busca operaciones destructivas en archivos de prueba y señales de aislamiento. Es una heurística estática: no ejecuta las pruebas ni garantiza que no accedan a producción.",
   },
   no_silent_except: {
     label: "Sin errores silenciados",
@@ -94,7 +94,7 @@ const VERIFIER_HELP: Record<string, { label: string; help: string }> = {
   },
   webhooks_fail_closed: {
     label: "Webhooks fail-closed",
-    help: "Exige que todo webhook valide su secreto en tiempo constante y rechace con HTTP 401/403 si falta o no coincide la firma.",
+    help: "Busca comparación en tiempo constante y respuestas de rechazo en rutas webhook reconocidas. No ejecuta peticiones ni ve validaciones delegadas a otros archivos.",
   },
   compose_volumes: {
     label: "Persistencia en ./data",
@@ -102,7 +102,7 @@ const VERIFIER_HELP: Record<string, { label: string; help: string }> = {
   },
   spec_traceability: {
     label: "Trazabilidad requisito ↔ prueba",
-    help: "Verifica que cada requisito funcional aprobado en una especificación esté citado por al menos una prueba automatizada.",
+    help: "Busca identificadores de requisitos en archivos de pruebas. Una cita no demuestra que la prueba se haya ejecutado ni que cubra el requisito.",
   },
   observability_min: {
     label: "Observabilidad mínima",
@@ -204,7 +204,7 @@ export default function VerifiersPanel() {
             <h1 className="text-lg font-bold text-zinc-100">Compuertas, Verificadores y Dependencias</h1>
             <HelpTooltip
               title="Compuertas y Verificadores"
-              text="Comprobaciones automáticas sobre el código y la configuración real del repositorio (sin IA ni suposiciones). Si algún verificador sale en NO_CUMPLE (rojo), bloquea la entrega hasta corregirlo."
+              text="Comprobaciones estáticas y heurísticas sobre el repositorio. Revisa su alcance y evidencia: no prueban por sí solas el comportamiento en ejecución. La entrega solo se bloquea automáticamente si el proyecto conecta estos resultados a una compuerta."
             />
           </div>
           <p className="text-xs text-zinc-400 mt-0.5">

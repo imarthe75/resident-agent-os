@@ -1,4 +1,5 @@
 import type { JUnitReport } from "./qaJUnit.ts";
+import type { PipelineEvidence } from "./gitlabPipeline.ts";
 
 export interface EvidenceItem {
   label: string;
@@ -10,7 +11,7 @@ export interface EvidenceSection {
   source: string;
   generatedAt: string | null;
   notice: string;
-  href: string;
+  href?: string;
   items: EvidenceItem[];
 }
 
@@ -22,6 +23,7 @@ export interface RoleView {
 }
 
 interface Inputs {
+  pipeline?: PipelineEvidence;
   specs: { exists: boolean; specs: Array<{ id: string; title: string; status: string }> } | null;
   state: { exists: boolean; rawMarkdown: string } | null;
   junit: JUnitReport | null;
@@ -74,16 +76,33 @@ export function readEvidenceSource<T>(name: string, read: () => T): T | null {
   }
 }
 
+function pipelineStatus(status: string): string {
+  const labels: Record<string, string> = {
+    created: "Creado",
+    waiting_for_resource: "Esperando recurso",
+    preparing: "Preparando",
+    pending: "Pendiente",
+    running: "En ejecución",
+    success: "Correcto",
+    failed: "Fallido",
+    canceled: "Cancelado",
+    skipped: "Omitido",
+    manual: "Manual",
+    scheduled: "Programado",
+  };
+  return labels[status] ? `${labels[status]} (${status})` : `Estado recibido: ${status}`;
+}
+
 export function buildRoleViews(data: Inputs): RoleView[] {
   const junit: EvidenceSection = {
     title: "Resultados JUnit locales",
     source: "data/qa/junit.xml",
-    generatedAt: null,
+    generatedAt: data.junit?.file_modified_at ?? null,
     notice: !data.junit
       ? "Error al leer el reporte JUnit; consulta el registro del servidor."
       : !data.junit.available
         ? "No hay reporte JUnit local. Genera uno en data/qa/junit.xml."
-        : "Resultados del archivo recibido; no prueban que sea reciente ni representan otras ejecuciones.",
+        : "Resultados del archivo recibido. La fecha corresponde a su última modificación, no necesariamente a la ejecución; no representa otras ejecuciones.",
     href: "/gates",
     items: data.junit?.available
       ? [{ label: `${data.junit.total} casos`, detail: `${data.junit.passed} aprobados · ${data.junit.failed} fallidos · ${data.junit.errors} errores · ${data.junit.skipped} omitidos` }]
@@ -173,13 +192,32 @@ export function buildRoleViews(data: Inputs): RoleView[] {
         }))
       : [],
   };
+  const pipelineData = data.pipeline;
+  const pipeline: EvidenceSection = {
+    title: "Último pipeline de GitLab",
+    source: "GitLab API · proyecto configurado",
+    generatedAt: pipelineData?.state === "available" || pipelineData?.state === "empty" ? pipelineData.observedAt : null,
+    notice: !pipelineData || pipelineData.state === "not_configured"
+      ? "No configurado. No se consultó ningún servicio."
+      : pipelineData.state === "invalid_config"
+        ? "Configuración incompleta o insegura; no se consultó GitLab."
+        : pipelineData.state === "unavailable"
+          ? "GitLab no disponible o respuesta inválida; consulta el registro del servidor."
+          : pipelineData.state === "empty"
+            ? `GitLab no devolvió pipelines para el proyecto ${pipelineData.projectId}.`
+            : "Último pipeline devuelto por GitLab, en cualquier rama; la fecha de referencia es la consulta, no la ejecución.",
+    items: pipelineData?.state === "available" ? [{
+      label: `Proyecto ${pipelineData.projectId} · pipeline ${pipelineData.id}`,
+      detail: `${pipelineStatus(pipelineData.status)} · rama ${pipelineData.ref} · creado ${pipelineData.createdAt}`,
+    }] : [],
+  };
   return [
     { id: "gestion", title: "Gestión del proyecto", description: "Seguimiento de lo documentado; responsables, fechas y bloqueos no están conectados.", sections: [specifications, nextSteps] },
     { id: "analisis", title: "Análisis funcional", description: "Consulta las especificaciones y los identificadores registrados. Las reglas de negocio requieren una fuente específica.", sections: [specifications] },
     { id: "qa", title: "Pruebas y QA", description: "Los verificadores siguientes no son resultados de pruebas ejecutadas; JUnit refleja únicamente el reporte local suministrado.", sections: [checkSection("Trazabilidad e aislamiento", ["spec_traceability", "tests_isolated"], "Comprobaciones estáticas o heurísticas, no resultados de ejecución de pruebas."), junit] },
     { id: "dba", title: "Datos y migraciones", description: "Comprobaciones sobre SQL del proyecto; no inspeccionan la base de datos viva.", sections: [checkSection("Esquema y auditoría", ["data_dictionary", "pii_classified", "pk_uuid", "audit_triggers"], "La fuente del verificador es el código; no certifica el esquema desplegado.")] },
     { id: "seguridad", title: "Seguridad", description: "Consulta los hallazgos disponibles y las comprobaciones pertinentes; las decisiones de riesgo no están conectadas.", sections: [audit, checkSection("Autorización y webhooks", ["endpoints_auth", "webhooks_fail_closed"], "Comprobaciones heurísticas; no sustituyen una revisión de seguridad.")] },
-    { id: "operaciones", title: "Entrega y operación", description: "Las ejecuciones de CI, despliegues y salud por ambiente no están conectadas.", sections: [dependencies, checkSection("Observabilidad", ["observability_min", "observability_production"], "Comprobaciones del código, no sondas del ambiente desplegado.")] },
+    { id: "operaciones", title: "Entrega y operación", description: "CI puede consultarse si se configura GitLab; despliegues y salud por ambiente no están conectados.", sections: [dependencies, checkSection("Observabilidad", ["observability_min", "observability_production"], "Comprobaciones del código, no sondas del ambiente desplegado."), pipeline] },
     { id: "arquitectura", title: "Arquitectura", description: "Decisiones y contratos registrados; las integraciones y dependencias arquitectónicas no están inventariadas automáticamente.", sections: [adr, specifications] },
   ];
 }

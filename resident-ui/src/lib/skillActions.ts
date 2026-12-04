@@ -676,14 +676,14 @@ export function listOperationalActions(workspaceRoot: string): OperationalAction
       id: "sync_hosts",
       title: "Sincronizar Hosts SSOT (.agents → .claude)",
       description: "Comprueba deriva entre .agents/skills, agents/, commands/ y .claude/ (o aplica la sincronización si el workspace permite escritura).",
-      help: "Compara las fuentes canónicas con la proyección para Claude. Solo modifica archivos si seleccionas «Aplicar cambios».",
+      help: "Compara las fuentes canónicas con la proyección para Claude y enumera archivos distintos, sin mostrar un diff. Aplicar puede sobrescribir archivos existentes: compara su contenido y aprueba la sincronización antes de hacerlo.",
       category: "operations",
       script_rel: "scripts/sync_agent_dirs.py",
       available: cSync.available,
       missing_reason: cSync.reason,
       writes_workspace: true,
       inputs: [
-        { name: "apply", label: "Aplicar cambios (desmarcado = solo comprobar --check)", help: "Desmarcado solo informa diferencias. Marcado actualiza la proyección .claude/ cuando tiene permisos de escritura.", type: "boolean", default: false },
+        { name: "apply", label: "Aplicar cambios (desmarcado = solo comprobar --check)", help: "Desmarcado enumera archivos distintos, sin mostrar su diff. Marcado actualiza .claude/ y puede sobrescribir archivos con el mismo nombre; compara primero su contenido.", type: "boolean", default: false },
       ],
     },
     {

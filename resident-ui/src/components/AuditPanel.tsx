@@ -221,11 +221,11 @@ export default function AuditPanel() {
             <h1 className="text-xl font-bold text-white">Auditoría Local de Estándares (Micro-Centinela)</h1>
             <HelpTooltip
               title="¿Qué es la Auditoría Local (Micro-Centinela)?"
-              text="Escáner rápido que revisa tu repositorio antes de abrir un Merge Request e indica qué módulo, archivo y línea incumple estándares de Seguridad, Desarrollo/BD, Accesibilidad WCAG, Documentación/Manuales, CMMI v3.0, ISO 27001 y Estándares CASMARTS (si el kit está instalado)."
+              text="Revisa el repositorio antes de abrir un Merge Request y señala posibles hallazgos en archivos y líneas. Su alcance es limitado: revisa cada resultado y los controles no evaluados; no certifica el cumplimiento de los estándares."
             />
           </div>
           <p className="text-xs text-zinc-400 font-mono mt-1">
-            Identifica exactamente qué parte del desarrollo no cumple estándares y genera prompts listos para corregir.
+            Señala posibles problemas y prepara propuestas para revisarlos; no certifica el cumplimiento.
           </p>
         </div>
 

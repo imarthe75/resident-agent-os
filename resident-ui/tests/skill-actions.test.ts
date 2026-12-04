@@ -71,6 +71,9 @@ test("discovery: detects generic ui-action.json skills and built-in Phase 2 oper
         assert.ok(input.help.trim(), `missing help for ${operation.id}.${input.name}`);
       }
     }
+    const sync = res.operations.find((operation) => operation.id === "sync_hosts")!;
+    assert.match(sync.help, /sobrescribir/);
+    assert.match(sync.inputs.find((input) => input.name === "apply")!.help, /sobrescribir/);
   } finally {
     env.cleanup();
   }

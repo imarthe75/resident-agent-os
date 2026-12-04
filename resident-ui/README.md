@@ -14,6 +14,8 @@ Cuando un servicio externo está apagado o un artefacto aún no existe, el panel
 - `/capabilities` — **Catálogo de Capacidades**: buscador en tiempo real de skills (`SKILL.md`), comandos slash (`commands/*.md`) y reglas por ruta (`.agent/path-rules.json`), con acceso directo a `/studio` en skills ejecutables y generador de encargos IA en skills consultivas.
 - `/editor` — **Archivos del Espacio**: visor y editor controlado con Monaco Editor servido localmente desde `/vs`, indicando explícitamente qué documentos **pueden modificarse** (`✎ EDITABLE`: `.agent/*`, `rules/`, `changes/`, `DECISIONS/`) y cuáles son **solo lectura** (`.agent/STATE.md` o montajes `:ro`), con desbloqueo manual, validación JSON/secretos, creación de documentos y respaldos automáticos restaurables en `data/editor-backups/`.
 - `/specs` — **Especificaciones y ADRs**: editor atómico de `.agent/SPECS.md`, trazabilidad con `docs/specs/*/spec.md` y registro de decisiones técnicas (`.agent/decisions.json` + `DECISIONS/*.md`).
+- `/roles` — **Vistas de trabajo**: las siete vistas están disponibles para todas las personas sin seleccionar un rol de acceso. El selector solo organiza la evidencia; no es autenticación ni control de acceso. El panel está pensado para uso individual local. La evidencia QA lee `data/qa/junit.xml` y muestra su fecha de modificación; esta no confirma cuándo se ejecutaron las pruebas y el archivo no está vinculado automáticamente con CI.
+- La vista de Operaciones puede consultar el último pipeline de un proyecto GitLab mediante `ROS_GITLAB_URL`, `ROS_GITLAB_PROJECT_ID` y `ROS_GITLAB_TOKEN`. Las tres variables son optativas; sin ellas no se hace ninguna consulta. Exige HTTPS salvo las IP literales `127.0.0.1` y `::1` de pruebas y no sigue redirecciones. Usa un token de solo lectura y limita el acceso a la UI: el panel no implementa autenticación ni permisos por rol.
 - `/memory` — **Memoria Semántica**: claves de Valkey y registros de PostgreSQL (`memory.agent_memory`, `memory.session_summaries`) filtrables por `project_id`.
 - `/debug` — **Depuración y Reglas**: sonda de disponibilidad (`/api/health/ready`), diagnóstico del entorno (`ros doctor` + deriva SSOT `.agents/` → `.claude/`), ruteo de subagentes y modelos, errores recientes y heurísticas.
 - `/settings` — **Configuración del Entorno**: gestión segura en caliente de Centinela/Preflight, API keys de LLM (cifradas con AES-256-GCM en `data/runtime-config.json`, API *write-only*), Playwright sidecar y OTLP, con botones de prueba de conexión en vivo.
@@ -54,6 +56,7 @@ Todas las rutas `/api/*` propagan o generan `X-Request-Id` vía `src/proxy.ts` (
 | `AGENT_DIR` | `../.agent` (o `/workspace/.agent` en Docker) | Directorio de estado, specs, umbrales y telemetría (montado fuera de `/app` para que Turbopack/Tailwind v4 no escanee volúmenes de datos) |
 | `DATA_DIR` | `../data` (o `/workspace/data` en Docker) | Directorio donde viven `fleet-status.json`, `verifiers-report.json` y `outdated-dependencies.json` |
 | `WORKSPACE_ROOT` | `..` (o `/workspace` en Docker) | Raíz del repositorio para `rules/`, `changes/`, `DECISIONS/`, `verifiers/`, `agents/`, `commands/`, `skills/` |
+| `ROS_GITLAB_URL` / `ROS_GITLAB_PROJECT_ID` / `ROS_GITLAB_TOKEN` | *(vacío)* | URL HTTPS autorizada, ID numérico y token de lectura del proyecto GitLab para consultar su último pipeline; la consulta incluye todas las ramas. |
 | `VALKEY_HOST` / `VALKEY_PORT` | `127.0.0.1` / `6379` | Sonda RESP y listado de claves |
 | `POSTGRES_HOST` / `POSTGRES_PORT` | `127.0.0.1` / `5432` | Sonda TCP y consulta `psql` a `memory.*` |
 | `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` | `db_resident_knowledge` / `admin` / *(vacío)* | Credenciales de lectura para `/api/memory` |
@@ -88,4 +91,7 @@ npm test
 
 # Suite E2E real en Chromium (verifica 0 errores de consola/hidratación, 0 CDNs externos, Monaco local y tooltips)
 BASE_URL=http://127.0.0.1:3000 node tests/e2e-browser.mjs
+
+# Guías contextuales, navegación por teclado y avisos de privacidad/sincronización
+BASE_URL=http://127.0.0.1:3000 node tests/e2e-usage-guides.mjs
 ```

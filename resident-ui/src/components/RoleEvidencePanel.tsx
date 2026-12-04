@@ -37,6 +37,7 @@ export default function RoleEvidencePanel() {
         <h1 className="text-xl font-bold">Espacios de trabajo por rol</h1>
         <p className="text-sm text-zinc-400 mt-1">
           Evidencia disponible en este proyecto. El selector organiza la vista; no limita el acceso.
+          No compartas el panel sin proteger también sus API.
         </p>
         <UsageGuide title="Cómo interpretar la evidencia por rol" steps={[
           "Elige una vista para ordenar la evidencia relevante; no cambia permisos ni ejecuta auditorías.",
@@ -60,14 +61,14 @@ export default function RoleEvidencePanel() {
               {view.sections.map((section) => (
                 <article key={section.title} className="border border-zinc-700 bg-zinc-900 rounded-lg p-4 space-y-3">
                   <h3 className="font-semibold">{section.title}</h3>
-                  <p className="text-xs text-zinc-400">Fuente: {section.source} · {section.generatedAt ? `Reporte: ${formatLocalDateTime(section.generatedAt)}` : "Sin fecha de reporte"}</p>
+                  <p className="text-xs text-zinc-400">Fuente: {section.source} · {section.generatedAt ? `Fecha de referencia: ${formatLocalDateTime(section.generatedAt)}` : "Sin fecha de referencia"}</p>
                   <p className="text-sm text-zinc-300">{section.notice}</p>
                   {section.items.length ? (
                     <ul className="space-y-2">
                       {section.items.map((item, index) => <li key={`${item.label}-${index}`} className="text-sm border-t border-zinc-800 pt-2"><strong>{item.label}</strong><p className="text-zinc-400 break-words">{item.detail}</p></li>)}
                     </ul>
                   ) : <p className="text-sm text-zinc-400">Sin registros disponibles en esta fuente.</p>}
-                  <Link href={section.href} className="inline-block text-sm text-green-300 underline">Abrir vista detallada</Link>
+                  {section.href && <Link href={section.href} className="inline-block text-sm text-green-300 underline">Abrir vista detallada</Link>}
                 </article>
               ))}
             </section>

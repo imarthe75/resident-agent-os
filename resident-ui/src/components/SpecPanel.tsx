@@ -177,7 +177,7 @@ export default function SpecPanel() {
               </div>
               <HelpTooltip
                 title="Guardado atómico seguro"
-                text="Al pulsar Guardar, el servidor escribe primero en un archivo temporal y luego lo reemplaza en un solo paso. Así .agent/SPECS.md nunca queda a medias ni corrupto si ocurre un corte."
+                text="Al guardar, el servidor escribe un archivo temporal y reemplaza el destino en un paso. Esto evita mostrar una escritura parcial; no sustituye respaldos ni resuelve cambios simultáneos."
               />
             </div>
             {notice && (

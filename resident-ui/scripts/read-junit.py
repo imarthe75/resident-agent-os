@@ -2,7 +2,9 @@
 """Summarize a local JUnit XML report without exposing test output."""
 
 import json
+import os
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 from defusedxml import ElementTree as ET
@@ -30,6 +32,7 @@ def main() -> None:
     if not resolved.is_relative_to(data_dir) or not resolved.is_file():
         raise ValueError("El reporte debe ser un archivo dentro del directorio de datos")
     with resolved.open("rb") as source:
+        modified_at = datetime.fromtimestamp(os.fstat(source.fileno()).st_mtime, timezone.utc).isoformat()
         contents = source.read(MAX_BYTES + 1)
     if len(contents) > MAX_BYTES:
         raise ValueError("El reporte excede el límite o contiene declaraciones XML no permitidas")
@@ -57,7 +60,7 @@ def main() -> None:
     counts = {"passed": 0, "failed": 0, "errors": 0, "skipped": 0}
     for case in cases:
         counts[classify(case)] += 1
-    print(json.dumps({"available": True, "total": len(cases), **counts}))
+    print(json.dumps({"available": True, "file_modified_at": modified_at, "total": len(cases), **counts}))
 
 
 if __name__ == "__main__":
