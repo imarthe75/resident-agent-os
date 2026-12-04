@@ -3,6 +3,21 @@ export type PipelineEvidence =
   | { state: "empty"; observedAt: string; projectId: string }
   | { state: "available"; observedAt: string; projectId: string; id: number; status: string; ref: string; createdAt: string };
 
+/** True for loopback, RFC 1918 / link-local IPs, and internal hostnames (never public internet domains). */
+export function isInternalNetworkHost(hostname: string): boolean {
+  const host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  if (!host) return false;
+  if (host === "localhost" || host === "127.0.0.1" || host === "::1") return true;
+  if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
+  if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
+  if (/^169\.254\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
+  const m172 = /^172\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(host);
+  if (m172 && Number(m172[1]) >= 16 && Number(m172[1]) <= 31) return true;
+  if (/^(fc|fd|fe80:)/i.test(host)) return true;
+  if (!host.includes(".")) return true;
+  return /\.(internal|local|lan|corp|home|arpa)$/.test(host);
+}
+
 /** Read the latest pipeline only from an explicitly configured GitLab project. */
 export async function readGitlabPipeline(env: NodeJS.ProcessEnv = process.env): Promise<PipelineEvidence> {
   const rawUrl = env.ROS_GITLAB_URL?.trim();
@@ -18,8 +33,10 @@ export async function readGitlabPipeline(env: NodeJS.ProcessEnv = process.env): 
   } catch {
     return { state: "invalid_config" };
   }
-  const loopback = base.hostname === "127.0.0.1" || base.hostname === "[::1]";
-  if ((base.protocol !== "https:" && !(loopback && base.protocol === "http:")) ||
+  const loopback = base.hostname === "127.0.0.1" || base.hostname === "[::1]" || base.hostname === "localhost";
+  const allowInternalHttp = /^(1|true|yes)$/i.test((env.ROS_GITLAB_ALLOW_HTTP || "").trim());
+  const httpAllowed = base.protocol === "http:" && (loopback || (allowInternalHttp && isInternalNetworkHost(base.hostname)));
+  if ((base.protocol !== "https:" && !httpAllowed) ||
       base.username || base.password || base.search || base.hash) return { state: "invalid_config" };
 
   const endpoint = new URL(`${base.pathname.replace(/\/+$/, "")}/api/v4/projects/${projectId}/pipelines?per_page=1`, base.origin);

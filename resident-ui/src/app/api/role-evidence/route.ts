@@ -3,6 +3,7 @@ import { getPaths, readSpecs, readStateBlock } from "@/lib/agentData";
 import { buildRoleViews, readEvidenceSource } from "@/lib/roleEvidence";
 import { readJUnitReport } from "@/lib/qaJUnit";
 import { readGitlabPipeline } from "@/lib/gitlabPipeline";
+import { readCiRuns } from "@/lib/ciEvidence";
 import {
   readDecisionsAndTraceability,
   readDependenciesHealth,
@@ -25,6 +26,10 @@ export async function GET() {
         audit: readEvidenceSource("auditoría", () => readMicroAuditReport(workspaceRoot, dataDir)),
         dependencies: readEvidenceSource("dependencias", () => readDependenciesHealth(agentDir, dataDir)),
         pipeline: await readGitlabPipeline(),
+        ciRuns: readEvidenceSource("CI", () => {
+          const projectId = process.env.ROS_PROJECT_ID?.trim();
+          return projectId ? readCiRuns(dataDir, projectId) : [];
+        }),
       }),
     });
   } catch (error) {

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import HelpTooltip from "@/components/HelpTooltip";
 import { useAgentStore } from "@/store/agentStore";
 
@@ -95,6 +96,29 @@ const NAV_ITEMS = [
 export default function Sidebar() {
   const pathname = usePathname();
   const { services, frameworkVersion } = useAgentStore();
+  const [role, setRole] = useState<"viewer" | "editor" | "admin" | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/api/auth/session", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const payload = await response.json() as { identity?: { role?: string } };
+        if (payload.identity?.role === "viewer" || payload.identity?.role === "editor" || payload.identity?.role === "admin") {
+          setRole(payload.identity.role);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) console.error("[Sidebar] No se pudo consultar la sesión:", error);
+      });
+    return () => controller.abort();
+  }, []);
+
+  const visibleItems = NAV_ITEMS.filter((item) => {
+    if (item.path === "/settings" || item.path === "/studio") return role === "admin";
+    if (item.path === "/editor" || item.path === "/specs") return role === "editor" || role === "admin";
+    return role !== null;
+  });
 
   const renderService = (label: string, svc: typeof services.valkey) => {
     if (!svc) return <div className="text-zinc-400">{label}: comprobando…</div>;
@@ -115,7 +139,7 @@ export default function Sidebar() {
           </p>
         </div>
         <nav aria-label="Navegación principal" className="space-y-1">
-          {NAV_ITEMS.map((item) => {
+          {visibleItems.map((item) => {
             const isActive = pathname === item.path;
             return (
               <div

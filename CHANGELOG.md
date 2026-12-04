@@ -2,6 +2,13 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.20 (2026-12-04)
+- **Vistas por rol (Fases 1–3 cerradas para uso local por proyecto · `docs/PLAN_VISTAS_POR_ROL.md`):**
+  - Modo operativo local por omisión (`ROS_AUTH_MODE=local`, solo loopback); flujo OIDC Authorization Code + PKCE y permisos `viewer`/`editor`/`admin` implementados y probados en aislamiento, pero pospuestos/deshabilitados por defecto hasta un futuro despliegue compartido.
+  - Ingesta autenticada de JUnit (`POST /api/ci/junit`) con retención de 90 días, deduplicación por pipeline y auditoría *fail-closed*, más el emisor `scripts/send_ci_junit.py`.
+  - **Soporte HTTP opt-in para red interna:** `ROS_GITLAB_ALLOW_HTTP=1` en `gitlabPipeline.ts` y `--allow-internal-http` / `ROS_CI_ALLOW_INTERNAL_HTTP=1` en `scripts/send_ci_junit.py` permiten operar contra instancias GitLab/CI internas por HTTP (restringido estrictamente a loopback, RFC 1918 y hostnames internos `.internal`/`.local`; sigue rechazando HTTP a dominios públicos).
+  - Alcance cerrado en una instalación por proyecto; multi-tenant, validación OIDC en vivo y pantalla propia de aprobaciones quedan explícitamente registrados como fase futura.
+
 ## 1.0.19 (2026-12-03)
 - El arranque local documentado limita Resident UI a loopback.
 

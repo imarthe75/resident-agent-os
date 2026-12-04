@@ -1,5 +1,6 @@
 import type { JUnitReport } from "./qaJUnit.ts";
 import type { PipelineEvidence } from "./gitlabPipeline.ts";
+import type { StoredCiRun } from "./ciEvidence.ts";
 
 export interface EvidenceItem {
   label: string;
@@ -24,6 +25,7 @@ export interface RoleView {
 
 interface Inputs {
   pipeline?: PipelineEvidence;
+  ciRuns?: StoredCiRun[] | null;
   specs: { exists: boolean; specs: Array<{ id: string; title: string; status: string }> } | null;
   state: { exists: boolean; rawMarkdown: string } | null;
   junit: JUnitReport | null;
@@ -211,10 +213,24 @@ export function buildRoleViews(data: Inputs): RoleView[] {
       detail: `${pipelineStatus(pipelineData.status)} · rama ${pipelineData.ref} · creado ${pipelineData.createdAt}`,
     }] : [],
   };
+  const ciRuns: EvidenceSection = {
+    title: "Ejecuciones CI con reporte JUnit",
+    source: "POST /api/ci/junit · evidencia recibida y resumida por Resident UI",
+    generatedAt: data.ciRuns?.[0]?.finished_at ?? null,
+    notice: data.ciRuns === null || data.ciRuns === undefined
+      ? "No se pudo leer el historial CI; consulta el registro del servidor."
+      : data.ciRuns.length === 0
+        ? "No hay ejecuciones CI recibidas dentro del periodo de retención."
+        : "Ejecuciones enviadas con credencial del proyecto. Se guarda solo el resumen JUnit, no el XML ni las salidas de pruebas. Los datos expiran a los 90 días.",
+    items: data.ciRuns?.slice(0, 20).map((run) => ({
+      label: `Job CI de pipeline ${run.pipeline_id} · ${run.status}`,
+      detail: `${run.ref} · commit ${run.commit_sha.slice(0, 12)} · finalizó ${run.finished_at} · ${run.junit.total} pruebas: ${run.junit.passed} aprobadas, ${run.junit.failed} fallidas, ${run.junit.errors} errores, ${run.junit.skipped} omitidas`,
+    })) ?? [],
+  };
   return [
     { id: "gestion", title: "Gestión del proyecto", description: "Seguimiento de lo documentado; responsables, fechas y bloqueos no están conectados.", sections: [specifications, nextSteps] },
     { id: "analisis", title: "Análisis funcional", description: "Consulta las especificaciones y los identificadores registrados. Las reglas de negocio requieren una fuente específica.", sections: [specifications] },
-    { id: "qa", title: "Pruebas y QA", description: "Los verificadores siguientes no son resultados de pruebas ejecutadas; JUnit refleja únicamente el reporte local suministrado.", sections: [checkSection("Trazabilidad e aislamiento", ["spec_traceability", "tests_isolated"], "Comprobaciones estáticas o heurísticas, no resultados de ejecución de pruebas."), junit] },
+    { id: "qa", title: "Pruebas y QA", description: "Distingue verificaciones estáticas, que no son resultados de pruebas ejecutadas, de reportes locales y ejecuciones CI recibidas con procedencia.", sections: [checkSection("Trazabilidad e aislamiento", ["spec_traceability", "tests_isolated"], "Comprobaciones estáticas o heurísticas, no resultados de ejecución de pruebas."), ciRuns, junit] },
     { id: "dba", title: "Datos y migraciones", description: "Comprobaciones sobre SQL del proyecto; no inspeccionan la base de datos viva.", sections: [checkSection("Esquema y auditoría", ["data_dictionary", "pii_classified", "pk_uuid", "audit_triggers"], "La fuente del verificador es el código; no certifica el esquema desplegado.")] },
     { id: "seguridad", title: "Seguridad", description: "Consulta los hallazgos disponibles y las comprobaciones pertinentes; las decisiones de riesgo no están conectadas.", sections: [audit, checkSection("Autorización y webhooks", ["endpoints_auth", "webhooks_fail_closed"], "Comprobaciones heurísticas; no sustituyen una revisión de seguridad.")] },
     { id: "operaciones", title: "Entrega y operación", description: "CI puede consultarse si se configura GitLab; despliegues y salud por ambiente no están conectados.", sections: [dependencies, checkSection("Observabilidad", ["observability_min", "observability_production"], "Comprobaciones del código, no sondas del ambiente desplegado."), pipeline] },

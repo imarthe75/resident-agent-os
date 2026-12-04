@@ -14,8 +14,10 @@ Cuando un servicio externo está apagado o un artefacto aún no existe, el panel
 - `/capabilities` — **Catálogo de Capacidades**: buscador en tiempo real de skills (`SKILL.md`), comandos slash (`commands/*.md`) y reglas por ruta (`.agent/path-rules.json`), con acceso directo a `/studio` en skills ejecutables y generador de encargos IA en skills consultivas.
 - `/editor` — **Archivos del Espacio**: visor y editor controlado con Monaco Editor servido localmente desde `/vs`, indicando explícitamente qué documentos **pueden modificarse** (`✎ EDITABLE`: `.agent/*`, `rules/`, `changes/`, `DECISIONS/`) y cuáles son **solo lectura** (`.agent/STATE.md` o montajes `:ro`), con desbloqueo manual, validación JSON/secretos, creación de documentos y respaldos automáticos restaurables en `data/editor-backups/`.
 - `/specs` — **Especificaciones y ADRs**: editor atómico de `.agent/SPECS.md`, trazabilidad con `docs/specs/*/spec.md` y registro de decisiones técnicas (`.agent/decisions.json` + `DECISIONS/*.md`).
-- `/roles` — **Vistas de trabajo**: las siete vistas están disponibles para todas las personas sin seleccionar un rol de acceso. El selector solo organiza la evidencia; no es autenticación ni control de acceso. El panel está pensado para uso individual local. La evidencia QA lee `data/qa/junit.xml` y muestra su fecha de modificación; esta no confirma cuándo se ejecutaron las pruebas y el archivo no está vinculado automáticamente con CI.
-- La vista de Operaciones puede consultar el último pipeline de un proyecto GitLab mediante `ROS_GITLAB_URL`, `ROS_GITLAB_PROJECT_ID` y `ROS_GITLAB_TOKEN`. Las tres variables son optativas; sin ellas no se hace ninguna consulta. Exige HTTPS salvo las IP literales `127.0.0.1` y `::1` de pruebas y no sigue redirecciones. Usa un token de solo lectura y limita el acceso a la UI: el panel no implementa autenticación ni permisos por rol.
+- `/roles` — **Vistas de trabajo**: las siete vistas presentan evidencia del proyecto. El acceso se controla en el servidor: Viewer consulta; Editor además ejecuta auditorías/verificadores y edita especificaciones; Admin accede a memoria, flota, configuración y archivos. La evidencia QA local lee `data/qa/junit.xml`; su fecha de modificación no confirma cuándo se ejecutaron las pruebas.
+- La vista de Operaciones puede consultar el último pipeline de un proyecto GitLab mediante `ROS_GITLAB_URL`, `ROS_GITLAB_PROJECT_ID` y `ROS_GITLAB_TOKEN`. Las tres variables son optativas; sin ellas no se hace ninguna consulta. Exige HTTPS salvo las IP literales `127.0.0.1` y `::1` de pruebas y no sigue redirecciones.
+- Las ejecuciones CI se envían a `POST /api/ci/junit` con `scripts/send_ci_junit.py` desde `after_script` de GitLab CI. El emisor toma el estado final del job (`CI_JOB_STATUS`) y sus metadatos del entorno CI, requiere HTTPS fuera de loopback y no sigue redirecciones. Resident valida el `project_id` configurado, resume JUnit sin guardar XML ni salidas de pruebas y conserva los metadatos/resumen por 90 días. La credencial autentica al emisor; los metadatos no se contrastan de forma independiente con GitLab.
+- Para uso compartido, habilita OIDC con `ROS_AUTH_MODE=oidc`, HTTPS y claims de rol/proyecto; los roles son `viewer`, `editor` y `admin`. La instalación actual queda ligada a un único `ROS_PROJECT_ID`. No es aislamiento multi-tenant para varias organizaciones/proyectos en una misma instancia. No expongas el modo local fuera de loopback. Las escrituras de configuración/archivos conservan además la guarda `ROS_UI_ADMIN_TOKEN` para hosts remotos.
 - `/memory` — **Memoria Semántica**: claves de Valkey y registros de PostgreSQL (`memory.agent_memory`, `memory.session_summaries`) filtrables por `project_id`.
 - `/debug` — **Depuración y Reglas**: sonda de disponibilidad (`/api/health/ready`), diagnóstico del entorno (`ros doctor` + deriva SSOT `.agents/` → `.claude/`), ruteo de subagentes y modelos, errores recientes y heurísticas.
 - `/settings` — **Configuración del Entorno**: gestión segura en caliente de Centinela/Preflight, API keys de LLM (cifradas con AES-256-GCM en `data/runtime-config.json`, API *write-only*), Playwright sidecar y OTLP, con botones de prueba de conexión en vivo.
@@ -26,6 +28,8 @@ Cuando un servicio externo está apagado o un artefacto aún no existe, el panel
 | :--- | :---: | :--- |
 | `/api/health` | `GET` | Liveness probe (sin dependencias externas, siempre rápido). |
 | `/api/health/ready` | `GET` | Readiness probe: verifica `.agent/`, `PING` TCP/RESP a Valkey y conexión a PostgreSQL (`503` si `.agent/` no es legible o `?strict=1` y alguna dependencia cayó). |
+| `/api/auth/login`, `/api/auth/callback`, `/api/auth/session`, `/api/auth/logout` | `GET` / `POST` | Inicio/cierre de sesión OIDC, callback Authorization Code + PKCE y consulta de sesión. |
+| `/api/ci/junit` | `POST` | Ingesta autenticada de un resumen JUnit del pipeline del proyecto; deduplicada por pipeline y con retención de 90 días. |
 | `/api/state` | `GET` | Estado de máquina (`STATE.md`), specs (`SPECS.md`), reglas (`heuristics.json`), perfil (`PROFILE.json`), telemetría (incluyendo ahorro de hooks e historial de sesiones), 4 señales de producción y evaluación contra `thresholds.json`. |
 | `/api/memory` | `GET` | Claves reales de Valkey (`SCAN`), lista de `project_id` disponibles y registros de `memory.agent_memory` y `memory.session_summaries` en PostgreSQL (soporta `?project=<id>`). |
 | `/api/specs` | `GET` / `PUT` | Lectura y guardado atómico de `.agent/SPECS.md`. |
@@ -56,6 +60,14 @@ Todas las rutas `/api/*` propagan o generan `X-Request-Id` vía `src/proxy.ts` (
 | `AGENT_DIR` | `../.agent` (o `/workspace/.agent` en Docker) | Directorio de estado, specs, umbrales y telemetría (montado fuera de `/app` para que Turbopack/Tailwind v4 no escanee volúmenes de datos) |
 | `DATA_DIR` | `../data` (o `/workspace/data` en Docker) | Directorio donde viven `fleet-status.json`, `verifiers-report.json` y `outdated-dependencies.json` |
 | `WORKSPACE_ROOT` | `..` (o `/workspace` en Docker) | Raíz del repositorio para `rules/`, `changes/`, `DECISIONS/`, `verifiers/`, `agents/`, `commands/`, `skills/` |
+| `ROS_AUTH_MODE` | `local` en Compose de desarrollo; `oidc` por omisión en producción | Modo de acceso. `local` solo admite loopback; `oidc` falla cerrado si falta su configuración. |
+| `ROS_PROJECT_ID` | *(vacío)* | Identificador único de proyecto permitido en esta instalación y en la ingesta CI. |
+| `ROS_AUTH_BASE_URL`, `ROS_AUTH_SESSION_SECRET` | *(vacío)* | URL pública HTTPS y secreto aleatorio (mínimo 32 bytes) para firmar el estado OIDC y la sesión. Genera el secreto localmente con `openssl rand -hex 32`. |
+| `ROS_OIDC_ISSUER`, `ROS_OIDC_CLIENT_ID`, `ROS_OIDC_CLIENT_SECRET` | *(vacío)* | Emisor HTTPS y cliente confidencial OIDC con Authorization Code + PKCE. |
+| `ROS_OIDC_ROLE_CLAIM`, `ROS_OIDC_PROJECT_CLAIM`, `ROS_OIDC_ROLE_MAP` | `groups`, `projects`, *(vacío)* | Claim de grupos y proyectos, y mapa JSON de valores del IdP a `viewer`/`editor`/`admin`. El usuario debe tener el rol y `ROS_PROJECT_ID`. |
+| `ROS_AUTH_SESSION_TTL_SECONDS` | `3600` | Duración de sesión, entre 300 y 28 800 segundos. |
+| `ROS_CI_INGEST_TOKEN` | *(vacío)* | Token aleatorio de al menos 32 bytes; configura el mismo valor como variable protegida en CI. No lo guardes en el repositorio. |
+| `ROS_UI_ALLOWED_HOSTS` | *(vacío)* | Nombres DNS adicionales permitidos en `Host`, por ejemplo el hostname HTTPS del proxy inverso. |
 | `ROS_GITLAB_URL` / `ROS_GITLAB_PROJECT_ID` / `ROS_GITLAB_TOKEN` | *(vacío)* | URL HTTPS autorizada, ID numérico y token de lectura del proyecto GitLab para consultar su último pipeline; la consulta incluye todas las ramas. |
 | `VALKEY_HOST` / `VALKEY_PORT` | `127.0.0.1` / `6379` | Sonda RESP y listado de claves |
 | `POSTGRES_HOST` / `POSTGRES_PORT` | `127.0.0.1` / `5432` | Sonda TCP y consulta `psql` a `memory.*` |
@@ -74,6 +86,47 @@ docker compose up -d --build agent-cache agent-db resident-ui
 # Opcional: habilitar sidecar Playwright/Chromium para capturas reproducibles en /studio
 docker compose --profile screenshots up -d --build agent-browser
 ```
+
+### Acceso OIDC y ejecución CI
+
+El Compose de desarrollo publica el panel solo en `127.0.0.1` y usa modo local. Para
+habilitar usuarios, termina TLS en un proxy confiable, publica solo el proxy y define
+en `.env` los valores OIDC descritos arriba. Configura el claim de grupos para emitir,
+por ejemplo, `resident-viewer`, `resident-editor` o `resident-admin`, y el claim de
+proyecto con el valor exacto de `ROS_PROJECT_ID`. El callback registrado en el IdP es
+`<ROS_AUTH_BASE_URL>/api/auth/callback`. Mantén `ROS_UI_ADMIN_TOKEN` si el panel se
+sirve con un host remoto y se necesitan escrituras de configuración/archivos.
+
+Para CI, configura en el servidor `ROS_PROJECT_ID` y `ROS_CI_INGEST_TOKEN`. En el
+proyecto GitLab crea variables protegidas `ROS_PROJECT_ID`, `ROS_CI_INGEST_TOKEN` y
+`ROS_CI_INGEST_URL` (por ejemplo, `https://resident.example/api/ci/junit`). Incluye
+el emisor en `after_script` para que GitLab exponga `CI_JOB_STATUS` con el resultado
+final del job incluso cuando las pruebas fallen:
+
+```yaml
+test:
+  script:
+    - pytest --junitxml=junit.xml
+  after_script:
+    - python3 scripts/send_ci_junit.py --junit junit.xml
+  artifacts:
+    when: always
+    reports:
+      junit: junit.xml
+```
+
+El emisor envía el identificador de proyecto/pipeline, commit, rama, estado del job,
+hora de inicio y hora de envío, además del XML JUnit. El proyecto debe coincidir
+exactamente con `ROS_PROJECT_ID`. El XML está limitado a 5 MiB; no incluyas secretos
+ni salidas de pruebas. Un fallo del envío queda visible en el log de `after_script`,
+pero no cambia el resultado del job de pruebas. La aplicación conserva solo conteos
+y metadatos, no el XML. El token autentica al emisor; no demuestra por sí solo que
+GitLab haya emitido los metadatos ni que el estado represente toda la pipeline.
+
+La instancia sigue siendo de un solo proyecto: las vistas de archivos, auditoría,
+flota y memoria usan el espacio de trabajo/servicios configurados para esa instancia.
+No compartas una instalación entre proyectos con permisos distintos hasta contar con
+filtrado multi-tenant en todas las rutas y fuentes.
 
 En local (sin Docker):
 
