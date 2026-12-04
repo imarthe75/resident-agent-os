@@ -165,7 +165,7 @@ Abre en tu navegador: **`http://localhost:3000`**
 
 | Ruta | Qué muestra |
 | :--- | :--- |
-| `/roles` | Vistas de gestión, análisis, QA, DBA, seguridad, operaciones y arquitectura con especificaciones, ADR, próximos pasos de `STATE.md` y reportes locales existentes. La bitácora puede estar desactualizada; los verificadores no son pruebas ejecutadas ni una inspección de la base viva. CI y responsables no están conectados. El selector no es control de acceso. |
+| `/roles` | Vistas de gestión, análisis, QA, DBA, seguridad, operaciones y arquitectura. Viewer consulta; Editor además ejecuta auditorías/verificadores y edita especificaciones; Admin accede a memoria, flota, configuración y archivos. La evidencia indica su fuente y límites. |
 | `/dashboard` | Estado vivo (`STATE.md`), traza de las 11 fases del bucle, **stream SSE en tiempo real** con filtros y exportación JSONL, las 4 señales de producción, ahorro real de tokens por hooks e historial seleccionable de sesiones. |
 | `/fleet` | Estado multi-repositorio (deriva del framework, verificadores, dependencias y telemetría) generado con `ros fleet --roots /ruta/a/repos --out data/fleet-status.json`. |
 | `/gates` | Compuertas y verificadores (`verifiers/run.py`), ejecución controlada bajo demanda, rutas públicas justificadas (`.agent/public-routes.txt`), compuertas de etapa (`.agent/gates/*.yml`) y salud de dependencias (`.agent/versions-policy.json` + `data/outdated-dependencies.json`). |
@@ -216,12 +216,38 @@ Para proyectarlo a los agentes de Claude se ejecuta manualmente
 usa la misma autorización que el editor de archivos.
 
 Para mostrar una ejecución local en la vista QA, genera un reporte JUnit UTF-8 en
-`data/qa/junit.xml` (por ejemplo, crea `data/qa/` y ejecuta `pytest --junitxml=data/qa/junit.xml`
-en un entorno de pruebas aislado). Solo se muestran conteos, no la salida de las pruebas.
-El archivo puede contener información sensible: mantenlo fuera de rutas públicas. El reporte
-puede estar desactualizado y no representa otras ejecuciones ni el estado de CI.
-La imagen de la interfaz incluye `defusedxml`; si se ejecuta fuera de Docker,
-el Python que usa `resident-ui` también debe tener ese paquete instalado.
+`data/qa/junit.xml`; solo se muestran conteos. Para enviar un resultado CI, configura
+`ROS_PROJECT_ID` y `ROS_CI_INGEST_TOKEN` en el servidor, y las variables protegidas
+`ROS_PROJECT_ID`, `ROS_CI_INGEST_TOKEN` y `ROS_CI_INGEST_URL` en GitLab. En el job,
+añade `after_script: - python3 scripts/send_ci_junit.py --junit junit.xml`; el emisor
+usa `CI_JOB_STATUS` para registrar el resultado final del job incluso si fallan las
+pruebas, y rechaza destinos HTTP remotos o redirecciones. La ingesta valida el tamaño
+y la estructura XML, no conserva el XML ni salidas de casos, deduplica por pipeline y
+elimina registros vencidos al leer o recibir nueva evidencia. El fallo del envío se
+registra en `after_script`, pero no cambia el resultado del job. El token acredita al
+emisor; no consulta GitLab para validar independientemente el pipeline ni el estado de
+la pipeline completa.
+
+#### Autenticación OIDC para una instalación compartida
+
+El modo local de Compose solo admite loopback y no debe exponerse en red. Para habilitar
+usuarios, configura `ROS_AUTH_MODE=oidc`, `ROS_AUTH_BASE_URL` HTTPS, un emisor OIDC HTTPS,
+un cliente confidencial Authorization Code + PKCE, `ROS_AUTH_SESSION_SECRET` aleatorio
+(mínimo 32 bytes), los claims de rol/proyecto y `ROS_PROJECT_ID`. El callback de OIDC es
+`<ROS_AUTH_BASE_URL>/api/auth/callback`. El claim de rol se traduce con
+`ROS_OIDC_ROLE_MAP` a `viewer`, `editor` o `admin`; el claim de proyecto debe incluir el
+identificador exacto configurado. La sesión usa cookie `HttpOnly`, `SameSite=Lax`,
+`Secure` en HTTPS y vence entre 5 minutos y 8 horas.
+
+Configura `ROS_UI_ALLOWED_HOSTS` con el hostname del proxy y no publiques el puerto de
+Next.js directamente. Las operaciones de escritura sobre configuración y archivos
+conservan también `ROS_UI_ADMIN_TOKEN` como protección adicional remota.
+
+La autorización actual es por rol y con una instalación ligada a **un solo proyecto**.
+Aunque memoria valida el filtro de proyecto, varias fuentes (archivos, auditoría, flota,
+telemetría y QA) son propias del workspace configurado. No uses una misma instancia
+para organizaciones/proyectos con permisos distintos: falta aislamiento multi-tenant
+completo en todas las rutas y servicios.
 
 **Seguridad (`hostguard`, CSP y activos 100% locales):** `resident-ui` valida la cabecera `Host` contra `localhost`, `127.0.0.1`, `[::1]` y `resident-ui` (responde `403` ante otros hosts para prevenir DNS-rebinding), añade cabeceras CSP (`'unsafe-eval'` solo en `NODE_ENV !== "production"`, prohibido en producción), monta `.agent` y `data` fuera de `/app` (`/workspace/.agent` y `/workspace/data`) para evitar que Turbopack/Tailwind v4 escaneen volúmenes de BD, y sirve Monaco Editor 100% en local desde `/vs` sin peticiones a CDNs externos. Si lo despliegas en una intranet, agrega el hostname en `ROS_UI_ALLOWED_HOSTS=mi-host.interno` detrás de un proxy con autenticación.
 

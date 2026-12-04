@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import HelpTooltip from "@/components/HelpTooltip";
 import { useAgentStore } from "@/store/agentStore";
 
@@ -12,6 +13,9 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 export default function Topbar() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [auth, setAuth] = useState<{ mode: "local" | "oidc"; sub: string; role: string } | null>(null);
   const {
     loading,
     error,
@@ -30,6 +34,7 @@ export default function Topbar() {
   } = useAgentStore();
 
   useEffect(() => {
+    if (pathname === "/login") return;
     void refreshAll();
     const es = new EventSource("/api/events");
     es.onopen = () => setSseConnected(true);
@@ -46,7 +51,35 @@ export default function Topbar() {
       es.close();
       setSseConnected(false);
     };
-  }, [appendLiveEvent, fetchState, refreshAll, setSseConnected]);
+  }, [appendLiveEvent, fetchState, pathname, refreshAll, setSseConnected]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/api/auth/session", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const payload = await response.json() as {
+          mode?: "local" | "oidc";
+          identity?: { sub?: string; role?: string };
+        };
+        if (payload.mode && payload.identity?.sub && payload.identity.role) {
+          setAuth({ mode: payload.mode, sub: payload.identity.sub, role: payload.identity.role });
+        }
+      })
+      .catch((err: unknown) => {
+        if (!controller.signal.aborted) console.error("[Topbar] No se pudo consultar la sesión:", err);
+      });
+    return () => controller.abort();
+  }, []);
+
+  async function logout() {
+    const response = await fetch("/api/auth/logout", { method: "POST" });
+    if (!response.ok) {
+      console.error(`[Topbar] Error al cerrar sesión: HTTP ${response.status}`);
+      return;
+    }
+    router.replace("/login");
+  }
 
   const phase = typeof machineState?.current_phase === "string" ? machineState.current_phase : "sin sesión activa";
   const sessionId = typeof machineState?.session_id === "string" ? machineState.session_id.slice(0, 8) : "—";
@@ -129,6 +162,20 @@ export default function Topbar() {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
+        {auth && (
+          <div className="flex items-center gap-2 text-xs text-zinc-300">
+            <span title={`${auth.sub} · ${auth.mode}`}>Rol: {auth.role}</span>
+            {auth.mode === "oidc" && (
+              <button
+                type="button"
+                onClick={() => void logout()}
+                className="rounded border border-zinc-700 px-2 py-1 hover:bg-zinc-800"
+              >
+                Cerrar sesión
+              </button>
+            )}
+          </div>
+        )}
         <div className="flex items-center space-x-1.5">
           <label htmlFor="global-project-select" className="text-zinc-400 font-mono text-xs">
             PROYECTO:

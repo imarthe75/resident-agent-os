@@ -11,10 +11,10 @@ operaciones y arquitectura con evidencia verificable del proyecto.
   No calcular avance ni cumplimiento con denominadores inventados.
 - Reutilizar verificadores, especificaciones y reportes existentes; no ejecutar
   auditorías o cambios automáticamente al abrir una pantalla.
-- Todas las vistas están disponibles para cualquier usuario de la instalación
-  local individual. El selector organiza la presentación; no es autenticación
-  ni control de acceso. El uso compartido requiere autenticación y autorización
-  apropiadas, incluida la protección de las API, y queda fuera de este alcance.
+- El selector organiza la presentación; no es autenticación ni control de
+  acceso. En OIDC, el servidor valida rol y proyecto en cada API. Esta versión
+  se limita a una instalación por proyecto; el aislamiento multi-tenant general
+  no forma parte del alcance implementado.
 - La base genérica vive en resident-agent-os; una integración específica de
   organización debe ir en su capa y no incorporar información de clientes.
 
@@ -37,41 +37,72 @@ operaciones y arquitectura con evidencia verificable del proyecto.
   visual. Actualizar el manual.
 
 ## Fase 2: evidencia de ejecución e integraciones
-- [ ] Definir con los equipos fuentes autorizadas de ejecuciones QA y CI,
-  entregables, responsables y bloqueos; preservar identificadores,
-  procedencia, hora, permisos y caducidad.
-- [ ] Implementar conectores por separado, con pruebas reales y sin transmitir
-  código o datos confidenciales a proveedores no autorizados.
-- [ ] Añadir detalle, filtros y enlaces por requisito solo donde existan
-  relaciones verificadas. No inferir cobertura por la mera presencia de archivos.
+- [x] Definir como fuente inicial autorizada JUnit local y GitLab CI autenticado
+  con credencial protegida por proyecto; entregar solo metadatos y conteos.
+- [x] Preservar el identificador de proyecto/pipeline, commit, rama, estado,
+  fechas de ejecución y recepción, huella del XML, caducidad y procedencia
+  declarada. Rechazar proyectos distintos al `ROS_PROJECT_ID` de la instalación.
+- [x] Implementar el endpoint de ingesta JUnit, con resumen XML seguro,
+  límite de tamaño, idempotencia, retención de 90 días y auditoría fail-closed.
+- [x] Mostrar ejecuciones recibidas en QA con sus límites y procedencia.
+- [x] Mantener el conector separado, con pruebas aisladas y sin transmitir
+  código o datos confidenciales a proveedores externos.
+- [x] Entregar `scripts/send_ci_junit.py` para transmitir el reporte del job desde
+  `after_script`, con HTTPS remoto obligatorio por omisión y soporte opt-in de HTTP
+  solo para red interna (`--allow-internal-http` / `ROS_CI_ALLOW_INTERNAL_HTTP=1`
+  y `ROS_GITLAB_ALLOW_HTTP=1` restringidos a loopback, RFC 1918 y dominios internos),
+  sin redirecciones y sin imprimir XML ni credenciales.
+- [ ] Verificar el recorrido contra un GitLab real con un token de proyecto de prueba.
+  La credencial demuestra quién envió los datos; no verifica por sí sola los metadatos
+  contra GitLab.
+- [ ] (Fase futura) Definir con los equipos otras fuentes autorizadas de QA/CI,
+  entregables, responsables y bloqueos, así como filtros/enlaces por requisito.
 
 ## Fase 3: colaboración y seguridad
-- [ ] Definir autenticación, permisos por rol y proyecto, auditoría de acciones
-  y protección del acceso a la API antes de habilitar uso compartido o escritura.
-- [ ] Diseñar la edición de decisiones, responsables, excepciones y aprobaciones
-  con autorización y trazabilidad humana; no delegar aprobación al agente.
+- [x] Implementar autenticación OIDC Authorization Code + PKCE, validación
+  criptográfica de ID token, sesión firmada y cierre de sesión (pospuesto/deshabilitado
+  por omisión en `v1.0.20` para uso local por proyecto).
+- [x] Aplicar permisos Viewer/Editor/Admin en el proxy de API y restringir la
+  sesión al proyecto configurado; registrar mutaciones y fallar cerrado si la
+  bitácora encadenada no está disponible.
+- [x] Mantener el modo local limitado a loopback como modo operativo por omisión
+  de `docker-compose.yml` (`ROS_AUTH_MODE=local`).
+- [ ] (Fase futura) Configurar y validar OIDC contra Authentik cuando se habilite
+  un despliegue compartido.
+- [ ] (Fase futura) Completar aislamiento multi-tenant si se decide compartir una
+  instancia entre varios proyectos; el alcance cerrado de `v1.0.20` es una
+  instalación por proyecto.
+- [ ] (Fase futura) Pantalla propia para decisiones, excepciones y aprobaciones
+  humanas; en `v1.0.20` continúan en GitLab y Centinela.
 
 ## Estado
-Las vistas locales de fase 1 están implementadas, con errores visibles por
-fuente. La navegación y las siete vistas se revisaron en Chromium con un
-proyecto temporal; no se verificaron con datos de proyectos reales. Fases 2 y
-3 dependen de fuentes y decisiones aún no definidas.
+Las fases 1–3 tienen implementación local para las siete vistas, autenticación
+OIDC, autorización por rol/proyecto, auditoría de mutaciones e ingesta JUnit.
+La integración real queda pendiente de credenciales/claims del IdP y de un job
+GitLab del proyecto consumidor; no debe declararse habilitada en producción
+hasta validar ambos recorridos.
+Alcance operativo recomendado mientras se obtienen esas credenciales: una
+instalación por proyecto; Authentik como IdP previsto, todavía no configurado ni
+validado; JUnit como evidencia CI inicial. Las decisiones y aprobaciones siguen
+siendo humanas en los sistemas actuales: esta UI aún no ofrece una pantalla para
+editarlas. Estos supuestos no sustituyen la validación real.
 El reporte JUnit local muestra la fecha de modificación del archivo, no una
-fecha de ejecución verificada. No está vinculado a CI ni identifica responsables.
-Operaciones puede consultar bajo demanda el último pipeline de un proyecto
-GitLab configurado; no cubre QA, responsables ni entregables. La lectura no
-está verificada contra una instancia real y no añade autorización a la UI.
+fecha de ejecución verificada. Las ejecuciones CI recibidas tienen metadatos
+autenticados por token, pero no se verifican independientemente contra GitLab ni
+identifican responsables. Operaciones puede consultar bajo demanda el último
+pipeline de un proyecto GitLab configurado.
 El 1-dic-2026 se comprobó sin credenciales que las dos instancias GitLab
 configuradas usan HTTP y rechazan conexiones al puerto HTTPS 443. El conector
 no envía tokens por HTTP a destinos remotos: requiere una URL HTTPS válida.
 
-La suite aislada de Resident ejecutó 240 pruebas Python (15 omitidas, incluida
-la integración SQL que se ejecutó por separado). En la última verificación, la
-suite de interfaz ejecutó 43 pruebas: 42 pasaron y una se omitió por ausencia de
-la skill de organización; incluyó el lector JUnit con su dependencia instalada
-en un contenedor desechable. También pasaron lint, build y la E2E de guías
-contextuales en Chromium. La consulta GitLab sigue sin validación contra una
-instancia real.
+El 4-dic-2026, la suite de Resident UI ejecutó 52 pruebas: 51 pasaron y una se
+omitió porque la skill de organización no está en este workspace. También
+pasaron `npm run lint` y `npm run build` (Next.js 16.4.6; 17/17 páginas
+estáticas), en una copia desechable del repositorio con dependencias instaladas.
+El emisor JUnit pasó 3/3 pruebas Python. No se modificaron artefactos de build
+del repositorio. La consulta de pipeline y la ingesta siguen sin validación
+contra una instancia GitLab real; OIDC tampoco se ha probado con el IdP real.
+Estas comprobaciones locales no habilitan ni despliegan el servicio.
 En memoria, una consulta fallida no muestra resultados anteriores como actuales
 ni presenta el número de claves devueltas como el total de la base; esto se
 comprobó en Chromium con respuestas simuladas.

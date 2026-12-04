@@ -36,8 +36,8 @@ export default function RoleEvidencePanel() {
       <header>
         <h1 className="text-xl font-bold">Espacios de trabajo por rol</h1>
         <p className="text-sm text-zinc-400 mt-1">
-          Evidencia disponible en este proyecto. El selector organiza la vista; no limita el acceso.
-          No compartas el panel sin proteger también sus API.
+          Evidencia disponible en este proyecto. El selector organiza la vista; los permisos de acceso
+          se aplican por separado en la sesión y en las API.
         </p>
         <UsageGuide title="Cómo interpretar la evidencia por rol" steps={[
           "Elige una vista para ordenar la evidencia relevante; no cambia permisos ni ejecuta auditorías.",
@@ -50,7 +50,7 @@ export default function RoleEvidencePanel() {
       {!views && !error && <p role="status" className="text-zinc-400">Cargando evidencia…</p>}
       {views && (
         <>
-          <div className="flex items-center gap-2"><label htmlFor="role-view" className="text-sm text-zinc-300">Vista de trabajo</label><HelpTooltip title="Vista de trabajo" text="Selecciona la evidencia relevante para cada función. Esta selección no restringe el acceso a la información." /></div>
+          <div className="flex items-center gap-2"><label htmlFor="role-view" className="text-sm text-zinc-300">Vista de trabajo</label><HelpTooltip title="Vista de trabajo" text="Selecciona la evidencia relevante para cada función. La autorización se aplica por separado en la sesión y en las API." /></div>
           <select id="role-view" aria-label="Vista de trabajo" value={selected} onChange={(event) => setSelected(event.target.value)} className="bg-zinc-900 border border-zinc-600 rounded p-2 text-sm text-white">
             {views.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
           </select>

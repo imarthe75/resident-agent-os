@@ -40,11 +40,11 @@ test("QA shows the supplied JUnit counts and distinguishes a read failure", () =
     ...emptyInputs(),
     junit: { available: true, file_modified_at: "2026-12-01T10:00:00Z", total: 3, passed: 1, failed: 1, errors: 0, skipped: 1 },
   });
-  assert.match(views.find((v) => v.id === "qa")!.sections[1].items[0].detail, /1 aprobados · 1 fallidos · 0 errores · 1 omitidos/);
-  assert.equal(views.find((v) => v.id === "qa")!.sections[1].generatedAt, "2026-12-01T10:00:00Z");
-  assert.match(views.find((v) => v.id === "qa")!.sections[1].notice, /última modificación, no necesariamente a la ejecución/);
+  assert.match(views.find((v) => v.id === "qa")!.sections[2].items[0].detail, /1 aprobados · 1 fallidos · 0 errores · 1 omitidos/);
+  assert.equal(views.find((v) => v.id === "qa")!.sections[2].generatedAt, "2026-12-01T10:00:00Z");
+  assert.match(views.find((v) => v.id === "qa")!.sections[2].notice, /última modificación, no necesariamente a la ejecución/);
   const failed = buildRoleViews({ ...emptyInputs(), junit: null });
-  assert.match(failed.find((v) => v.id === "qa")!.sections[1].notice, /Error al leer/);
+  assert.match(failed.find((v) => v.id === "qa")!.sections[2].notice, /Error al leer/);
 });
 
 test("operations distinguishes unavailable CI from the latest observed pipeline", () => {

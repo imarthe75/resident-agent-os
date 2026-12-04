@@ -697,7 +697,20 @@ export async function probePostgres(includeRows = false, projectId?: string | nu
     };
   }
 
-  const cleanProject = projectId && /^[A-Za-z0-9._-]+$/.test(projectId) ? projectId : "";
+  const cleanProject = projectId || "";
+  if (cleanProject && (cleanProject.length > 256 || !/^[A-Za-z0-9._/@-]+$/.test(cleanProject))) {
+    return {
+      connected: false,
+      host,
+      port,
+      database,
+      latency_ms: Date.now() - t0,
+      projects: [],
+      memories: [],
+      summaries: [],
+      error: "Identificador de proyecto inválido",
+    };
+  }
   const sql = `
 SELECT json_build_object(
   'projects', COALESCE((
