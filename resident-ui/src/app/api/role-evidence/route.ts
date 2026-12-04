@@ -4,6 +4,7 @@ import { buildRoleViews, readEvidenceSource } from "@/lib/roleEvidence";
 import { readJUnitReport } from "@/lib/qaJUnit";
 import { readGitlabPipeline } from "@/lib/gitlabPipeline";
 import { readCiRuns } from "@/lib/ciEvidence";
+import { readApprovalsState } from "@/lib/approvals";
 import {
   readDecisionsAndTraceability,
   readDependenciesHealth,
@@ -30,6 +31,7 @@ export async function GET() {
           const projectId = process.env.ROS_PROJECT_ID?.trim();
           return projectId ? readCiRuns(dataDir, projectId) : [];
         }),
+        approvals: readEvidenceSource("aprobaciones", () => readApprovalsState(agentDir)),
       }),
     });
   } catch (error) {

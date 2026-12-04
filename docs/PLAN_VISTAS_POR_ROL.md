@@ -72,8 +72,11 @@ operaciones y arquitectura con evidencia verificable del proyecto.
 - [ ] (Fase futura) Completar aislamiento multi-tenant si se decide compartir una
   instancia entre varios proyectos; el alcance cerrado de `v1.0.20` es una
   instalación por proyecto.
-- [ ] (Fase futura) Pantalla propia para decisiones, excepciones y aprobaciones
-  humanas; en `v1.0.20` continúan en GitLab y Centinela.
+- [x] Pantalla propia para decisiones, excepciones y aprobaciones humanas
+  (`/approvals` y `/api/approvals`, bitácora append-only encadenada SHA-256 en
+  `.agent/approvals.jsonl` versionable en Git, con rechazo de aprobadores IA/bot,
+  vencimiento obligatorio en excepciones, exportación Markdown e integración en
+  `/roles`).
 
 ## Estado
 Las fases 1–3 tienen implementación local para las siete vistas, autenticación
