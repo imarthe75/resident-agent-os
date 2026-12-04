@@ -2,6 +2,9 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.17 (2026-12-03)
+- Incluye la plantilla de entorno documentada para ejecutar los servicios locales.
+
 ## 1.0.16 (2026-12-03)
 - Vistas de trabajo libremente seleccionables para uso individual, con ayuda contextual ampliada.
 - QA lee JUnit local; Operaciones puede consultar un pipeline GitLab configurado por HTTPS.
