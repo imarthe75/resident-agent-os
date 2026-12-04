@@ -79,7 +79,7 @@ En local (sin Docker):
 
 ```bash
 npm install   # ejecuta scripts/sync-monaco.mjs para enlazar /public/vs
-npm run dev
+npm run dev -- --hostname 127.0.0.1
 # http://localhost:3000
 ```
 
