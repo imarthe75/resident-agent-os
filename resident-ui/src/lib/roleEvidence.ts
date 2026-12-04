@@ -1,6 +1,7 @@
 import type { JUnitReport } from "./qaJUnit.ts";
 import type { PipelineEvidence } from "./gitlabPipeline.ts";
 import type { StoredCiRun } from "./ciEvidence.ts";
+import type { ApprovalKind, ApprovalsState } from "./approvals.ts";
 
 export interface EvidenceItem {
   label: string;
@@ -26,6 +27,7 @@ export interface RoleView {
 interface Inputs {
   pipeline?: PipelineEvidence;
   ciRuns?: StoredCiRun[] | null;
+  approvals?: ApprovalsState | null;
   specs: { exists: boolean; specs: Array<{ id: string; title: string; status: string }> } | null;
   state: { exists: boolean; rawMarkdown: string } | null;
   junit: JUnitReport | null;
@@ -227,13 +229,44 @@ export function buildRoleViews(data: Inputs): RoleView[] {
       detail: `${run.ref} · commit ${run.commit_sha.slice(0, 12)} · finalizó ${run.finished_at} · ${run.junit.total} pruebas: ${run.junit.passed} aprobadas, ${run.junit.failed} fallidas, ${run.junit.errors} errores, ${run.junit.skipped} omitidas`,
     })) ?? [],
   };
+  const approvalSection = (title: string, kinds: ApprovalKind[] | null): EvidenceSection => {
+    const ap = data.approvals;
+    if (ap === undefined || ap === null) {
+      return {
+        title,
+        source: ".agent/approvals.jsonl (encadenado SHA-256)",
+        generatedAt: null,
+        notice: ap === null ? "Error al leer .agent/approvals.jsonl; consulta el registro del servidor." : "Sin aprobaciones o decisiones registradas todavía.",
+        href: "/approvals",
+        items: [],
+      };
+    }
+    const items = kinds ? ap.items.filter((i) => kinds.includes(i.kind)) : ap.items;
+    const notice =
+      ap.integrity.status === "ALTERADA"
+        ? `ALERTA: la cadena SHA-256 de .agent/approvals.jsonl está alterada (${ap.integrity.detail}).`
+        : items.length === 0
+          ? "Sin registros humanos de este tipo en .agent/approvals.jsonl."
+          : `Bitácora humana append-only (${ap.integrity.status})${ap.counts.expired_exceptions > 0 ? ` · ⚠ ${ap.counts.expired_exceptions} excepción(es) vencida(s)` : ""}.`;
+    return {
+      title,
+      source: ".agent/approvals.jsonl (encadenado SHA-256)",
+      generatedAt: items[0]?.updated_at ?? null,
+      notice,
+      href: "/approvals",
+      items: items.slice(0, 20).map((i) => ({
+        label: `${i.id} · ${i.title}`,
+        detail: `${i.status}${i.expired ? " (VENCIDA)" : ""} · ${i.decided_by} (${i.decided_role})${i.expires_at ? ` · vence ${i.expires_at}` : ""}`,
+      })),
+    };
+  };
   return [
-    { id: "gestion", title: "Gestión del proyecto", description: "Seguimiento de lo documentado; responsables, fechas y bloqueos no están conectados.", sections: [specifications, nextSteps] },
+    { id: "gestion", title: "Gestión del proyecto", description: "Seguimiento de lo documentado y aprobaciones humanas registradas en .agent/approvals.jsonl.", sections: [specifications, nextSteps, approvalSection("Aprobaciones y decisiones humanas", ["approval", "decision"])] },
     { id: "analisis", title: "Análisis funcional", description: "Consulta las especificaciones y los identificadores registrados. Las reglas de negocio requieren una fuente específica.", sections: [specifications] },
     { id: "qa", title: "Pruebas y QA", description: "Distingue verificaciones estáticas, que no son resultados de pruebas ejecutadas, de reportes locales y ejecuciones CI recibidas con procedencia.", sections: [checkSection("Trazabilidad e aislamiento", ["spec_traceability", "tests_isolated"], "Comprobaciones estáticas o heurísticas, no resultados de ejecución de pruebas."), ciRuns, junit] },
     { id: "dba", title: "Datos y migraciones", description: "Comprobaciones sobre SQL del proyecto; no inspeccionan la base de datos viva.", sections: [checkSection("Esquema y auditoría", ["data_dictionary", "pii_classified", "pk_uuid", "audit_triggers"], "La fuente del verificador es el código; no certifica el esquema desplegado.")] },
-    { id: "seguridad", title: "Seguridad", description: "Consulta los hallazgos disponibles y las comprobaciones pertinentes; las decisiones de riesgo no están conectadas.", sections: [audit, checkSection("Autorización y webhooks", ["endpoints_auth", "webhooks_fail_closed"], "Comprobaciones heurísticas; no sustituyen una revisión de seguridad.")] },
+    { id: "seguridad", title: "Seguridad", description: "Consulta los hallazgos disponibles, verificadores y excepciones de riesgo aceptadas con vencimiento.", sections: [audit, checkSection("Autorización y webhooks", ["endpoints_auth", "webhooks_fail_closed"], "Comprobaciones heurísticas; no sustituyen una revisión de seguridad."), approvalSection("Excepciones de riesgo registradas", ["exception"])] },
     { id: "operaciones", title: "Entrega y operación", description: "CI puede consultarse si se configura GitLab; despliegues y salud por ambiente no están conectados.", sections: [dependencies, checkSection("Observabilidad", ["observability_min", "observability_production"], "Comprobaciones del código, no sondas del ambiente desplegado."), pipeline] },
-    { id: "arquitectura", title: "Arquitectura", description: "Decisiones y contratos registrados; las integraciones y dependencias arquitectónicas no están inventariadas automáticamente.", sections: [adr, specifications] },
+    { id: "arquitectura", title: "Arquitectura", description: "Decisiones, ADR y contratos registrados; las integraciones y dependencias arquitectónicas no están inventariadas automáticamente.", sections: [adr, specifications, approvalSection("Decisiones técnicas registradas", ["decision"])] },
   ];
 }

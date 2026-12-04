@@ -15,6 +15,13 @@ const NAV_ITEMS = [
       "Consulta evidencia existente para gestión, análisis, QA, datos, seguridad, operaciones y arquitectura. El selector de rol no restringe el acceso.",
   },
   {
+    name: "✓ Aprobaciones y Decisiones",
+    path: "/approvals",
+    helpTitle: "Aprobaciones y Decisiones Humanas",
+    helpText:
+      "Registra decisiones técnicas, excepciones de riesgo con vencimiento y aprobaciones humanas en .agent/approvals.jsonl (append-only, encadenado SHA-256 y versionable en Git).",
+  },
+  {
     name: "🤖 Núcleo del Agente",
     path: "/dashboard",
     helpTitle: "Núcleo del Agente",

@@ -94,7 +94,7 @@ export function requiredRole(method: string, pathname: string): AccessRole {
   if (["/api/settings", "/api/files", "/api/memory", "/api/fleet", "/api/doctor"].includes(pathname)) return "admin";
   if (pathname.startsWith("/api/artifacts/")) return "editor";
   if (verb === "GET" || verb === "HEAD" || verb === "OPTIONS") return "viewer";
-  if ((pathname === "/api/audit" || pathname === "/api/verifiers") && verb === "POST") return "editor";
+  if ((pathname === "/api/audit" || pathname === "/api/verifiers" || pathname === "/api/approvals") && verb === "POST") return "editor";
   if (pathname === "/api/specs" && (verb === "PUT" || verb === "POST")) return "editor";
   return "admin";
 }

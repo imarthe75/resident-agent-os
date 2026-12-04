@@ -2,6 +2,12 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.21 (2026-12-04)
+- **Pantalla de Decisiones, Excepciones y Aprobaciones Humanas (`/approvals`, `/api/approvals`):**
+  - Bitácora *append-only* encadenada con **SHA-256** en `.agent/approvals.jsonl` (versionable en Git), con verificación de integridad en vivo y bloqueo de escritura si la cadena fue alterada.
+  - Soporta 3 tipos de registro (`decision`, `exception` con fecha de vencimiento obligatoria y alerta automática de caducidad, y `approval`) y transiciones inmutables (`PENDIENTE` → `APROBADA` / `RECHAZADA` / `REVOCADA`).
+  - Rechaza identidades de agente/IA/bot (`isHumanActor`), exige justificación humana, registra telemetría encadenada, exporta tabla Markdown (`GET /api/approvals?format=md`) y alimenta automáticamente las vistas de Gestión, Seguridad y Arquitectura en `/roles`.
+
 ## 1.0.20 (2026-12-04)
 - **Vistas por rol (Fases 1–3 cerradas para uso local por proyecto · `docs/PLAN_VISTAS_POR_ROL.md`):**
   - Modo operativo local por omisión (`ROS_AUTH_MODE=local`, solo loopback); flujo OIDC Authorization Code + PKCE y permisos `viewer`/`editor`/`admin` implementados y probados en aislamiento, pero pospuestos/deshabilitados por defecto hasta un futuro despliegue compartido.
