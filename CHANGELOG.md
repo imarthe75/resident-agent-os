@@ -2,6 +2,9 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.18 (2026-12-03)
+- Las pruebas de interfaz distinguen la skill genérica de metodología de las distribuciones que la sustituyen.
+
 ## 1.0.17 (2026-12-03)
 - Incluye la plantilla de entorno documentada para ejecutar los servicios locales.
 
