@@ -23,6 +23,7 @@ const REPO_ROOT = path.resolve(process.cwd(), "..");
 const REAL_WORKSPACE = fs.existsSync(path.join(REPO_ROOT, "skills"))
   ? REPO_ROOT
   : process.env.WORKSPACE_ROOT || REPO_ROOT;
+const genericMethodology = fs.existsSync(path.join(REAL_WORKSPACE, "skills", "metodologia-entrega", "ui-action.json"));
 
 function makeIsolatedEnv() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ros-studio-test-"));
@@ -43,13 +44,13 @@ test("discovery: detects generic ui-action.json skills and built-in Phase 2 oper
   try {
     const res = discoverSkillActions(REAL_WORKSPACE, env.agentDir, env.dataDir);
     const names = res.skills.map((s) => s.skill);
-    assert.ok(names.includes("metodologia-entrega"), `missing metodologia-entrega in ${names}`);
+    assert.ok(names.includes(genericMethodology ? "metodologia-entrega" : "generador-entregables-ca"), `missing methodology action in ${names}`);
     assert.ok(names.includes("manuales-usuario"), `missing manuales-usuario in ${names}`);
     assert.ok(names.includes("theming-tokens"), `missing theming-tokens in ${names}`);
     assert.ok(names.includes("auditoria-codigo"), `missing auditoria-codigo in ${names}`);
     assert.ok(names.includes("consolidacion-auditorias-seguridad"), `missing consolidacion in ${names}`);
 
-    const meth = res.skills.find((s) => s.skill === "metodologia-entrega")!;
+    const meth = res.skills.find((s) => s.skill === (genericMethodology ? "metodologia-entrega" : "generador-entregables-ca"))!;
     assert.ok(meth.items.length >= 15, `expected >= 15 methodology templates, got ${meth.items.length}`);
 
     const opIds = res.operations.map((o) => o.id);
@@ -156,7 +157,7 @@ test("browser sidecar probe: reports unconfigured, unreachable, and live TCP end
   }
 });
 
-test("Phase 1: methodology template verify + real .docx draft generation + safe download", () => {
+test("Phase 1: methodology template verify + real .docx draft generation + safe download", { skip: genericMethodology ? false : "skill genérica no incluida en esta distribución" }, () => {
   const env = makeIsolatedEnv();
   try {
     const contract = getSkillArtifactContract(REAL_WORKSPACE, "metodologia-entrega", "00-registro-adaptacion");
@@ -385,7 +386,7 @@ test("Phase 2: auditoria-codigo, consolidacion SARIF->XLSX, and framework operat
   }
 });
 
-test("Phase 3: AI draft prompt builder, honest NO_CONFIGURADO, and real OpenAI-compatible HTTP call", async () => {
+test("Phase 3: AI draft prompt builder, honest NO_CONFIGURADO, and real OpenAI-compatible HTTP call", { skip: genericMethodology ? false : "skill genérica no incluida en esta distribución" }, async () => {
   const env = makeIsolatedEnv();
   const savedEnv = {
     ROS_LLM_BASE_URL: process.env.ROS_LLM_BASE_URL,

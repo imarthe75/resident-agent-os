@@ -14,6 +14,7 @@ import {
 
 const REPO_ROOT = path.resolve(process.cwd(), "..");
 const REAL_WORKSPACE = fs.existsSync(path.join(REPO_ROOT, "skills")) ? REPO_ROOT : process.env.WORKSPACE_ROOT || REPO_ROOT;
+const genericMethodology = fs.existsSync(path.join(REAL_WORKSPACE, "skills", "metodologia-entrega", "ui-action.json"));
 
 function tmp() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ros-batch-"));
@@ -62,7 +63,7 @@ test("buildZip genera un ZIP legible (firma, CRC e inflado correctos)", () => {
   assert.equal(zip.readUInt32LE(zip.length - 22), 0x06054b50);
 });
 
-test("paquete metodologia-entrega: genera .docx borrador reales, omite lo que no aplica y no inventa datos", async () => {
+test("paquete metodologia-entrega: genera .docx borrador reales, omite lo que no aplica y no inventa datos", { skip: genericMethodology ? false : "skill genérica no incluida en esta distribución" }, async () => {
   const ws = tmp();
   const data = tmp();
   try {
@@ -98,7 +99,7 @@ test("paquete metodologia-entrega: genera .docx borrador reales, omite lo que no
   }
 });
 
-test("paquete metodologia-entrega: con Dockerfile + DECISIONS + frontend aplican runbook, ADR y campos", async () => {
+test("paquete metodologia-entrega: con Dockerfile + DECISIONS + frontend aplican runbook, ADR y campos", { skip: genericMethodology ? false : "skill genérica no incluida en esta distribución" }, async () => {
   const ws = tmp();
   const data = tmp();
   try {
