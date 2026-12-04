@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getPaths, readSpecs, readStateBlock } from "@/lib/agentData";
 import { buildRoleViews, readEvidenceSource } from "@/lib/roleEvidence";
 import { readJUnitReport } from "@/lib/qaJUnit";
+import { readGitlabPipeline } from "@/lib/gitlabPipeline";
 import {
   readDecisionsAndTraceability,
   readDependenciesHealth,
@@ -23,6 +24,7 @@ export async function GET() {
         verifiers: readEvidenceSource("verificadores", () => readVerifiersReport(workspaceRoot, agentDir, dataDir)),
         audit: readEvidenceSource("auditoría", () => readMicroAuditReport(workspaceRoot, dataDir)),
         dependencies: readEvidenceSource("dependencias", () => readDependenciesHealth(agentDir, dataDir)),
+        pipeline: await readGitlabPipeline(),
       }),
     });
   } catch (error) {

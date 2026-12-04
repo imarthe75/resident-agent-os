@@ -14,7 +14,12 @@ test("reports actual JUnit cases without exposing their output", (t) => {
     <testcase name="ok" /><testcase name="fail"><failure>detail</failure></testcase>
     <testcase name="error"><error /></testcase><testcase name="skip"><skipped /></testcase>
   </testsuite></testsuites>`);
-  assert.deepEqual(readJUnitReport(data), { available: true, total: 4, passed: 1, failed: 1, errors: 1, skipped: 1 });
+  fs.utimesSync(path.join(data, "qa", "junit.xml"), 1700000000, 1700000000);
+  const report = readJUnitReport(data);
+  assert.equal(report.file_modified_at && Date.parse(report.file_modified_at), 1700000000000);
+  const { file_modified_at: modifiedAt, ...counts } = report;
+  assert.ok(modifiedAt);
+  assert.deepEqual(counts, { available: true, total: 4, passed: 1, failed: 1, errors: 1, skipped: 1 });
 });
 
 test("rejects incomplete, malicious and outside-directory reports", (t) => {

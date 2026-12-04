@@ -173,6 +173,16 @@ const DEFAULT_THEME = {
   },
 };
 
+const THEME_COLOR_HELP: Record<keyof typeof DEFAULT_THEME.colores, string> = {
+  primario: "Color principal de la marca; se utiliza, por ejemplo, en botones primarios. Es obligatorio.",
+  secundario: "Color complementario para la escala secundaria. Es opcional en el contrato del tema.",
+  superficie: "Color base de la escala usada para fondos, bordes y texto. Es obligatorio.",
+  exito: "Color semántico para indicar operaciones o estados exitosos.",
+  advertencia: "Color semántico para avisos que requieren atención.",
+  error: "Color semántico para errores o estados que requieren corrección.",
+  info: "Color semántico para mensajes informativos.",
+};
+
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -570,6 +580,10 @@ export default function SkillsStudioPanel() {
             "Incluir auditoría agrega su resumen; guardar encargo escribe en .agent/tasks/. El selector elige un proveedor configurado.",
             "Armar encargo prepara texto para copiar; redactar invoca al proveedor y coloca el borrador en el editor. Revisa y valida el resultado antes de generar el documento.",
           ]} />
+          <p className="text-xs text-amber-300">
+            Redactar con un proveedor externo puede enviarle el contexto y las notas. Incluye solo información autorizada
+            por la política del proyecto y revisa el resultado antes de usarlo.
+          </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs font-mono">
             <label className="space-y-1">
               <span className="text-zinc-400">Módulo o alcance</span>
@@ -1394,11 +1408,14 @@ export default function SkillsStudioPanel() {
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
                     {(Object.keys(themeObj.colores) as Array<keyof typeof themeObj.colores>).map((key) => (
-                      <label
+                      <div
                         key={key}
                         className="bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 space-y-1.5 font-mono text-xs"
                       >
-                        <span className="block text-zinc-400 capitalize">{key}</span>
+                        <div className="flex items-center gap-1">
+                          <span className="text-zinc-400 capitalize">{key}</span>
+                          <HelpTooltip title={`Color ${key}`} text={THEME_COLOR_HELP[key]} />
+                        </div>
                         <div className="flex items-center gap-2">
                           <input
                             type="color"
@@ -1425,7 +1442,7 @@ export default function SkillsStudioPanel() {
                             className="w-full bg-zinc-900 border border-zinc-700 rounded px-1.5 py-1 text-[11px] text-zinc-100"
                           />
                         </div>
-                      </label>
+                      </div>
                     ))}
                   </div>
 
@@ -1749,6 +1766,12 @@ export default function SkillsStudioPanel() {
                         </span>
                       </div>
                       <p className="text-xs text-zinc-400 leading-relaxed">{op.description}</p>
+                      {op.id === "sync_hosts" && (
+                        <p className="text-xs text-amber-300">
+                          Aplicar puede sobrescribir archivos existentes en .claude/. La comprobación enumera
+                          archivos distintos; compara su contenido y aprueba la sincronización antes de aplicar todos los cambios.
+                        </p>
+                      )}
                       <div className="text-[10px] font-mono text-zinc-500">{op.script_rel}</div>
 
                       {op.inputs.length > 0 && (

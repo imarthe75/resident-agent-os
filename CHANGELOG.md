@@ -2,6 +2,10 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.16 (2026-12-03)
+- Vistas de trabajo libremente seleccionables para uso individual, con ayuda contextual ampliada.
+- QA lee JUnit local; Operaciones puede consultar un pipeline GitLab configurado por HTTPS.
+
 ## 1.0.15 (2026-12-01)
 - Vistas de evidencia local para gestión, análisis, QA, DBA, seguridad, operaciones y arquitectura. La selección de vista no concede permisos; las integraciones y la autorización por rol quedan pendientes.
 - Editor de ruteo de modelos, ayudas contextuales y estados explícitos cuando faltan eventos, reportes o conexiones. Las descripciones heurísticas integradas se muestran en español sin alterar reglas personalizadas.

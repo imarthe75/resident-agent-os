@@ -72,6 +72,24 @@ try {
       assert.equal(await page.getByText("CUMPLE", { exact: true }).count(), 0);
     }
   }
+  await page.route("**/api/verifiers", (route) => route.fulfill({
+    json: {
+      available: true, runner_available: true, generated_at: null, with_network: false,
+      counts: { total: 1, cumple: 1, no_cumple: 0, no_evaluado: 0 },
+      results: [{ verifier: "tests_isolated", status: "CUMPLE", method: "heuristic", detail: [], checked: 1 }],
+      public_routes: { exists: false, path: "", entries: [] }, gates: [], command: "",
+    },
+  }));
+  await page.goto(`${origin}/gates`);
+  for (const [name, text] of [
+    ["Compuertas y Verificadores", "solo se bloquea automáticamente"],
+    ["Pruebas aisladas (tests_isolated)", "no ejecuta las pruebas"],
+  ]) {
+    await page.getByRole("main").getByRole("button", { name: `Ayuda sobre ${name}` }).click();
+    await page.getByRole("tooltip").getByText(text).waitFor();
+    await page.keyboard.press("Escape");
+  }
+  console.log("PASS límites de verificadores y bloqueo de entrega");
   await page.goto(`${origin}/studio`);
   for (const [tab, title] of [
     ["Metodología", "Requisitos y opciones de metodología"],
@@ -82,10 +100,27 @@ try {
     await page.getByRole("button", { name: new RegExp(tab) }).first().click();
     await assertGuide(title);
   }
+  await page.getByRole("button", { name: /Temas WCAG/ }).first().click();
+  for (const name of ["primario", "secundario", "superficie", "exito", "advertencia", "error", "info"]) {
+    const help = page.getByRole("button", { name: `Ayuda sobre Color ${name}` });
+    await help.focus();
+    await page.keyboard.press("Enter");
+    const tooltip = page.getByRole("tooltip");
+    assert.ok((await tooltip.innerText()).length > name.length, name);
+    await page.keyboard.press("Escape");
+  }
+  console.log("PASS ayuda por teclado para los siete colores del tema");
+  await page.getByRole("button", { name: /Metodología/ }).first().click();
+  await page.getByRole("button", { name: /Abrir asistente IA/ }).first().click();
+  await page.getByText(/Redactar con un proveedor externo puede enviarle el contexto y las notas/).waitFor();
+  console.log("PASS aviso de privacidad del asistente");
   await page.getByRole("button", { name: /Seguridad y Excel/i }).first().click();
   await page.getByText("Identifica el sistema en el libro de triage; usa un nombre que puedas compartir en el reporte.").waitFor();
   assert.ok(await page.getByLabel("Título del sistema", { exact: true }).isVisible());
   console.log("PASS ayuda del título del sistema");
+  await page.getByRole("button", { name: /Operación/i }).first().click();
+  await page.getByText(/Aplicar puede sobrescribir archivos existentes en \.claude\//).waitFor();
+  console.log("PASS advertencia visible antes de sincronizar skills");
   await page.goto(`${origin}/roles`);
   await assertGuide("Cómo interpretar la evidencia por rol");
   await page.getByText("«Sin registros disponibles» o «NO EVALUADO» no significa que la comprobación haya pasado ni que el proyecto esté libre de riesgos.").waitFor();
@@ -102,6 +137,9 @@ try {
   ]) {
     await selector.selectOption(id);
     assert.ok(await page.getByRole("heading", { name: title, exact: true }).isVisible(), title);
+    if (id === "operaciones") {
+      await page.getByText("No configurado. No se consultó ningún servicio.", { exact: true }).waitFor();
+    }
     console.log(`PASS vista ${title}`);
   }
 
