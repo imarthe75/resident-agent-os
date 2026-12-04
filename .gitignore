@@ -4,6 +4,7 @@ data/
 # Secretos y credenciales
 .env
 .env.*
+!.env.example
 secrets/
 *.key
 *.pem
