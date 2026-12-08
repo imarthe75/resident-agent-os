@@ -51,6 +51,8 @@ class TestCliAndMcp(unittest.TestCase):
             "ros_check_thresholds",
             "ros_fleet_status",
             "ros_memory_status",
+            "ros_remember",
+            "ros_recall",
             "ros_resolve_model",
         ):
             self.assertIn(expected, tool_names)

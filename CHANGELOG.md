@@ -2,6 +2,15 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.22 (2026-12-07)
+- **Memoria persistente siempre activa sin LLM/Ollama (PostgreSQL Full-Text Search en español):**
+  - `sql/agent_memory.sql`: columna generada `content_tsv tsvector` (`to_tsvector('spanish', coalesce(content, ''))`) e índice `GIN` (`ix_agent_memory__content_tsv_gin`), idempotente para bases nuevas y existentes.
+  - `memory/long_term_memory.py`: nuevos métodos `store_text_memory(...)` (guarda `embedding = NULL`, cero vectores sintéticos), `search_memories_text(...)` (`websearch_to_tsquery('spanish', ...)` + `ts_rank` + fallback `ILIKE`) y `store_session_summary(...)`.
+  - `agent/env.py`, `resident-ui/src/lib/agentData.ts`, `docker-compose.yml` y `.env.example`: prioridad de variables dedicadas `AGENT_POSTGRES_*` sobre `POSTGRES_*` para evitar colisiones en proyectos consumidores con su propia BD PostgreSQL.
+  - `scripts/hooks/session-end.js`: autocarga `.env` local, respeta `AGENT_POSTGRES_*`/`POSTGRES_HOST_PORT` y usa fallback automático vía `docker compose exec -T agent-db psql` si `psql` no está instalado en el host.
+  - `agent/mcp_server.py`: nuevas herramientas MCP `ros_remember` y `ros_recall` listas para cualquier IDE sin proveedor de embeddings.
+  - `resident-ui` (`/memory` y `/api/memory`): soporte de búsqueda FTS (`GET /api/memory?q=...`), escritura autenticada (`POST /api/memory`) y formulario «➕ Guardar recuerdo (sin LLM)» en `MemoryPanel.tsx`.
+
 ## 1.0.21 (2026-12-04)
 - **Pantalla de Decisiones, Excepciones y Aprobaciones Humanas (`/approvals`, `/api/approvals`):**
   - Bitácora *append-only* encadenada con **SHA-256** en `.agent/approvals.jsonl` (versionable en Git), con verificación de integridad en vivo y bloqueo de escritura si la cadena fue alterada.

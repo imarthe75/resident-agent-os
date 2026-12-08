@@ -91,19 +91,29 @@ def _parse_port(raw: Optional[str], default: int) -> int:
 
 
 def resolve_pg_connection(search_dirs: Optional[Iterable[Path | str]] = None) -> dict[str, object]:
-    """Resolve PostgreSQL host, port, db, user and password honoring `POSTGRES_HOST_PORT` on localhost."""
+    """Resolve PostgreSQL connection for agent-db, prioritizing `AGENT_POSTGRES_*` over `POSTGRES_*`.
+
+    Using `AGENT_POSTGRES_*` prevents collisions when a consumer project already defines `POSTGRES_*`
+    for its own business database. Honors `AGENT_POSTGRES_HOST_PORT` / `POSTGRES_HOST_PORT` on localhost.
+    """
     load_dotenv_if_present(search_dirs)
-    host = (os.getenv("POSTGRES_HOST") or "127.0.0.1").strip() or "127.0.0.1"
+    host = (os.getenv("AGENT_POSTGRES_HOST") or os.getenv("POSTGRES_HOST") or "127.0.0.1").strip() or "127.0.0.1"
     if host.lower() in _LOCAL_HOSTS:
-        port = _parse_port(os.getenv("POSTGRES_HOST_PORT") or os.getenv("POSTGRES_PORT"), 5432)
+        port = _parse_port(
+            os.getenv("AGENT_POSTGRES_HOST_PORT")
+            or os.getenv("AGENT_POSTGRES_PORT")
+            or os.getenv("POSTGRES_HOST_PORT")
+            or os.getenv("POSTGRES_PORT"),
+            5432,
+        )
     else:
-        port = _parse_port(os.getenv("POSTGRES_PORT"), 5432)
+        port = _parse_port(os.getenv("AGENT_POSTGRES_PORT") or os.getenv("POSTGRES_PORT"), 5432)
     return {
         "host": host,
         "port": port,
-        "user": os.getenv("POSTGRES_USER", "admin"),
-        "database": os.getenv("POSTGRES_DB", "db_resident_knowledge"),
-        "password": os.getenv("POSTGRES_PASSWORD", ""),
+        "user": os.getenv("AGENT_POSTGRES_USER") or os.getenv("POSTGRES_USER", "admin"),
+        "database": os.getenv("AGENT_POSTGRES_DB") or os.getenv("POSTGRES_DB", "db_resident_knowledge"),
+        "password": os.getenv("AGENT_POSTGRES_PASSWORD") or os.getenv("POSTGRES_PASSWORD", ""),
     }
 
 

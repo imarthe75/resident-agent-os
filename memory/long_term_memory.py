@@ -230,6 +230,136 @@ class LongTermMemory:
             logger.error("Failed to search memory: %s", e, exc_info=True)
             return []
 
+    def store_text_memory(
+        self,
+        content: str,
+        session_id: Optional[str] = None,
+        memory_type: str = "lesson",
+        importance_score: float = 0.5,
+        metadata: Optional[dict] = None,
+        evidence_level: str = "HIPOTESIS",
+        project_id: Optional[str] = None,
+    ) -> str:
+        """Store a memory/lesson with `embedding = NULL` (zero fabricated vectors), searchable via PostgreSQL FTS."""
+        import uuid
+
+        clean = (content or "").strip()
+        if not clean:
+            from agent.exceptions import AgentMemoryError
+            raise AgentMemoryError("content cannot be empty")
+        evidence_level = validate_evidence_level(evidence_level)
+        score = max(0.0, min(1.0, float(importance_score)))
+        pid = (project_id or os.getenv("ROS_PROJECT_ID") or "default").strip() or "default"
+        if session_id:
+            try:
+                sid = str(uuid.UUID(str(session_id)))
+            except ValueError:
+                sid = str(uuid.uuid5(uuid.NAMESPACE_OID, str(session_id)))
+        else:
+            sid = str(uuid.uuid4())
+        meta = dict(metadata or {})
+        meta.setdefault("recall_mode", "full_text")
+        try:
+            with self._get_conn() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        INSERT INTO memory.agent_memory
+                            (project_id, session_id, content, embedding, memory_type, importance_score, metadata, evidence_level)
+                        VALUES (%s, %s::uuid, %s, NULL, %s, %s, %s, %s)
+                        RETURNING id::text
+                        """,
+                        (pid, sid, clean, memory_type, score, json.dumps(meta), evidence_level),
+                    )
+                    row_id = cur.fetchone()[0]
+            logger.info("Text memory stored: %s (id=%s, project=%s)", memory_type, row_id, pid)
+            return row_id
+        except psycopg2.Error as e:
+            logger.error("Failed to store text memory: %s", e, exc_info=True)
+            raise
+
+    def search_memories_text(
+        self,
+        query: str,
+        limit: int = 5,
+        memory_type_filter: Optional[str] = None,
+        min_evidence: Optional[str] = None,
+        project_id: Optional[str] = None,
+    ) -> list[dict[str, Any]]:
+        """Search memory.agent_memory via PostgreSQL Spanish Full-Text Search (no LLM/embedding provider needed)."""
+        q = (query or "").strip()
+        if not q:
+            return self.list_memories(project_id=project_id, limit=limit)
+        where = ["(to_tsvector('spanish', coalesce(content, '')) @@ websearch_to_tsquery('spanish', %s) OR content ILIKE %s)"]
+        params: list[Any] = [q, f"%{q}%"]
+        if project_id:
+            where.append("project_id = %s")
+            params.append(project_id)
+        if memory_type_filter:
+            where.append("memory_type = %s")
+            params.append(memory_type_filter)
+        if min_evidence:
+            allowed = EVIDENCE_LEVELS[: EVIDENCE_LEVELS.index(validate_evidence_level(min_evidence)) + 1]
+            where.append("evidence_level = ANY(%s)")
+            params.append(list(allowed))
+        sql = (
+            "SELECT id::text, project_id, session_id::text, content, memory_type, importance_score, "
+            "evidence_level, fccreacion::text, "
+            "ts_rank(to_tsvector('spanish', coalesce(content, '')), websearch_to_tsquery('spanish', %s)) AS rank "
+            "FROM memory.agent_memory WHERE " + " AND ".join(where) +
+            " ORDER BY rank DESC, importance_score DESC, fccreacion DESC LIMIT %s"
+        )
+        try:
+            with self._get_conn() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(sql, (q, *params, limit))
+                    rows = cur.fetchall()
+            return [
+                {
+                    "id": r[0], "project_id": r[1], "session_id": r[2], "content": r[3],
+                    "memory_type": r[4], "importance_score": r[5], "evidence_level": r[6],
+                    "created_at": r[7], "rank": float(r[8] or 0.0),
+                }
+                for r in rows
+            ]
+        except psycopg2.Error as e:
+            logger.error("Failed full-text memory search: %s", e, exc_info=True)
+            return []
+
+    def store_session_summary(
+        self,
+        summary: str,
+        session_id: Optional[str] = None,
+        metrics: Optional[dict] = None,
+        project_id: Optional[str] = None,
+    ) -> str:
+        """Persist a non-vector session summary in memory.session_summaries."""
+        import uuid
+
+        pid = (project_id or os.getenv("ROS_PROJECT_ID") or "default").strip() or "default"
+        if session_id:
+            try:
+                sid = str(uuid.UUID(str(session_id)))
+            except ValueError:
+                sid = str(uuid.uuid5(uuid.NAMESPACE_OID, str(session_id)))
+        else:
+            sid = str(uuid.uuid4())
+        try:
+            with self._get_conn() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        INSERT INTO memory.session_summaries (project_id, session_id, summary, metrics)
+                        VALUES (%s, %s::uuid, %s, %s::jsonb)
+                        RETURNING id::text
+                        """,
+                        (pid, sid, summary, json.dumps(metrics or {})),
+                    )
+                    return cur.fetchone()[0]
+        except psycopg2.Error as e:
+            logger.error("Failed to store session summary: %s", e, exc_info=True)
+            raise
+
     def list_memories(self, project_id: Optional[str] = None, limit: int = 20) -> list[dict[str, Any]]:
         """List recent non-vector metadata from memory.agent_memory (for CLI/MCP/UI inspection)."""
         where = " WHERE project_id = %s" if project_id else ""

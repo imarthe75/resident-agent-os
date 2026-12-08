@@ -112,6 +112,17 @@ CREATE INDEX IF NOT EXISTS ix_agent_memory__fccreacion_desc
 COMMENT ON INDEX memory.ix_agent_memory__fccreacion_desc IS
     'Index for temporal queries (most recent memories first)';
 
+-- Full-Text Search (embedding-free local recall without external LLM/Ollama)
+ALTER TABLE memory.agent_memory
+    ADD COLUMN IF NOT EXISTS content_tsv tsvector
+    GENERATED ALWAYS AS (to_tsvector('spanish', coalesce(content, ''))) STORED;
+COMMENT ON COLUMN memory.agent_memory.content_tsv IS
+    'Spanish Full-Text Search vector generated from content for embedding-free local recall.';
+CREATE INDEX IF NOT EXISTS ix_agent_memory__content_tsv_gin
+    ON memory.agent_memory USING gin (content_tsv);
+COMMENT ON INDEX memory.ix_agent_memory__content_tsv_gin IS
+    'GIN index for fast embedding-free full-text recall on memory.agent_memory';
+
 -- Backwards compatibility: keep memory.lessons with its original schema
 CREATE TABLE IF NOT EXISTS memory.lessons (
     id         uuid         NOT NULL DEFAULT uuidv7() PRIMARY KEY,

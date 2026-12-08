@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
@@ -645,12 +646,22 @@ function tcpProbe(host: string, port: number, timeoutMs = 1500): Promise<void> {
   });
 }
 
-export async function probePostgres(includeRows = false, projectId?: string | null): Promise<PostgresProbeResult> {
-  const host = process.env.POSTGRES_HOST || "127.0.0.1";
-  const port = parseInt(process.env.POSTGRES_PORT || "5432", 10);
-  const user = process.env.POSTGRES_USER || "admin";
-  const database = process.env.POSTGRES_DB || "db_resident_knowledge";
-  const password = process.env.POSTGRES_PASSWORD || "";
+function resolveAgentPostgresConfig() {
+  return {
+    host: process.env.AGENT_POSTGRES_HOST || process.env.POSTGRES_HOST || "127.0.0.1",
+    port: parseInt(process.env.AGENT_POSTGRES_PORT || process.env.POSTGRES_PORT || "5432", 10),
+    user: process.env.AGENT_POSTGRES_USER || process.env.POSTGRES_USER || "admin",
+    database: process.env.AGENT_POSTGRES_DB || process.env.POSTGRES_DB || "db_resident_knowledge",
+    password: process.env.AGENT_POSTGRES_PASSWORD || process.env.POSTGRES_PASSWORD || "",
+  };
+}
+
+export async function probePostgres(
+  includeRows = false,
+  projectId?: string | null,
+  query?: string | null
+): Promise<PostgresProbeResult> {
+  const { host, port, user, database, password } = resolveAgentPostgresConfig();
   const t0 = Date.now();
 
   try {
@@ -711,6 +722,7 @@ export async function probePostgres(includeRows = false, projectId?: string | nu
       error: "Identificador de proyecto inválido",
     };
   }
+  const cleanQuery = (query || "").trim().slice(0, 200);
   const sql = `
 SELECT json_build_object(
   'projects', COALESCE((
@@ -725,6 +737,11 @@ SELECT json_build_object(
       SELECT id::text, project_id, session_id::text, content, memory_type, importance_score, evidence_level, fccreacion::text AS created_at
       FROM memory.agent_memory
       WHERE (:'project_id' = '' OR project_id = :'project_id')
+        AND (
+          :'query' = ''
+          OR to_tsvector('spanish', coalesce(content, '')) @@ websearch_to_tsquery('spanish', :'query')
+          OR content ILIKE '%' || :'query' || '%'
+        )
       ORDER BY fccreacion DESC
       LIMIT 30
     ) t
@@ -747,6 +764,7 @@ SELECT json_build_object(
       "-t", "-A",
       "-v", "ON_ERROR_STOP=1",
       "-v", `project_id=${cleanProject}`,
+      "-v", `query=${cleanQuery}`,
       "-h", host, "-p", String(port), "-U", user, "-d", database,
     ],
     { input: sql + "\n", env: { ...process.env, PGPASSWORD: password }, encoding: "utf-8", timeout: 4000 }
@@ -793,6 +811,68 @@ SELECT json_build_object(
       error: err instanceof Error ? err.message : String(err),
     };
   }
+}
+
+const VALID_MEMORY_TYPES = new Set(["lesson", "decision", "fact", "pattern", "error"]);
+const VALID_EVIDENCE_LEVELS = new Set(["CIERTO", "PROBABLE", "HIPOTESIS"]);
+
+export function insertTextMemory(input: {
+  content: string;
+  project_id?: string | null;
+  memory_type?: string;
+  evidence_level?: string;
+  importance_score?: number;
+}): { ok: true; id: string; project_id: string } | { ok: false; error: string } {
+  const { host, port, user, database, password } = resolveAgentPostgresConfig();
+  if (!password) {
+    return { ok: false, error: "POSTGRES_PASSWORD / AGENT_POSTGRES_PASSWORD no configurado en resident-ui." };
+  }
+  const content = String(input.content || "").trim();
+  if (content.length < 4 || content.length > 4000) {
+    return { ok: false, error: "El contenido del recuerdo debe tener entre 4 y 4000 caracteres." };
+  }
+  const projectId = (input.project_id || process.env.ROS_PROJECT_ID || "default").trim() || "default";
+  if (projectId.length > 120 || !/^[A-Za-z0-9._/@-]+$/.test(projectId)) {
+    return { ok: false, error: "Identificador de proyecto inválido." };
+  }
+  const memoryType = VALID_MEMORY_TYPES.has(String(input.memory_type || "lesson")) ? String(input.memory_type || "lesson") : "lesson";
+  const evRaw = String(input.evidence_level || "PROBABLE").toUpperCase();
+  const evidenceLevel = VALID_EVIDENCE_LEVELS.has(evRaw) ? evRaw : "PROBABLE";
+  const scoreNum = Number(input.importance_score ?? 0.6);
+  const importance = Number.isFinite(scoreNum) ? Math.max(0, Math.min(1, scoreNum)) : 0.6;
+  const sessionId = crypto.randomUUID();
+  const metadata = JSON.stringify({ source: "resident-ui:/memory", recall_mode: "full_text" });
+
+  const sql = `
+INSERT INTO memory.agent_memory
+  (project_id, session_id, content, embedding, memory_type, importance_score, metadata, evidence_level)
+VALUES
+  (:'project_id', :'session_id'::uuid, :'content', NULL, :'memory_type', :'importance'::float, :'metadata'::jsonb, :'evidence_level')
+RETURNING id::text;
+`.trim();
+
+  const res = spawnSync(
+    "psql",
+    [
+      "-t", "-A",
+      "-v", "ON_ERROR_STOP=1",
+      "-v", `project_id=${projectId}`,
+      "-v", `session_id=${sessionId}`,
+      "-v", `content=${content}`,
+      "-v", `memory_type=${memoryType}`,
+      "-v", `importance=${importance}`,
+      "-v", `metadata=${metadata}`,
+      "-v", `evidence_level=${evidenceLevel}`,
+      "-h", host, "-p", String(port), "-U", user, "-d", database,
+    ],
+    { input: sql + "\n", env: { ...process.env, PGPASSWORD: password }, encoding: "utf-8", timeout: 4000 }
+  );
+
+  if (res.error || res.status !== 0) {
+    const errMsg = res.error ? res.error.message : (res.stderr || "").trim().slice(0, 240);
+    return { ok: false, error: errMsg || "No se pudo insertar el recuerdo en PostgreSQL." };
+  }
+  return { ok: true, id: (res.stdout || "").trim(), project_id: projectId };
 }
 
 const ALLOWED_WORKSPACE_ROOTS = [".agent", "rules", "changes", "DECISIONS"];

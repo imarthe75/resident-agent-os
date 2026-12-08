@@ -172,7 +172,7 @@ export interface AgentStoreState {
   fleet: FleetReport | null;
 
   fetchState: () => Promise<void>;
-  fetchMemory: (projectId?: string) => Promise<void>;
+  fetchMemory: (projectId?: string, query?: string) => Promise<void>;
   fetchFleet: () => Promise<void>;
   fetchReadiness: () => Promise<void>;
   refreshAll: () => Promise<void>;
@@ -239,10 +239,14 @@ export const useAgentStore = create<AgentStoreState>((set, get) => ({
     }
   },
 
-  fetchMemory: async (projectId?: string) => {
+  fetchMemory: async (projectId?: string, query?: string) => {
     const project = projectId !== undefined ? projectId : get().memoryProject;
     const trimmed = project.trim();
-    const qs = trimmed ? `?project=${encodeURIComponent(trimmed)}` : "";
+    const trimmedQuery = (query ?? "").trim();
+    const params = new URLSearchParams();
+    if (trimmed) params.set("project", trimmed);
+    if (trimmedQuery) params.set("q", trimmedQuery);
+    const qs = params.toString() ? `?${params.toString()}` : "";
     try {
       const res = await fetch(`/api/memory${qs}`, { cache: "no-store" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);

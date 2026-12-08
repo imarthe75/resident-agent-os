@@ -188,6 +188,61 @@ def _tool_memory_status(args: dict[str, Any]) -> dict[str, Any]:
     return inspect_memory(project_id=args.get("project_id"), limit=int(args.get("limit") or 10))
 
 
+def _tool_remember(args: dict[str, Any]) -> dict[str, Any]:
+    from memory.long_term_memory import LongTermMemory
+
+    content = str(args.get("content") or "").strip()
+    if not content:
+        raise ValueError("`content` is required")
+    ltm = LongTermMemory()
+    try:
+        rec_id = ltm.store_text_memory(
+            content=content,
+            memory_type=str(args.get("memory_type") or "lesson"),
+            importance_score=float(args.get("importance_score") if args.get("importance_score") is not None else 0.6),
+            evidence_level=str(args.get("evidence_level") or "PROBABLE"),
+            project_id=args.get("project_id"),
+            metadata={"source": "mcp:ros_remember"},
+        )
+    finally:
+        ltm.close()
+    return {
+        "ok": True,
+        "id": rec_id,
+        "project_id": args.get("project_id") or os.getenv("ROS_PROJECT_ID") or "default",
+        "memory_type": str(args.get("memory_type") or "lesson"),
+        "evidence_level": str(args.get("evidence_level") or "PROBABLE").upper(),
+        "recall_mode": "full_text",
+    }
+
+
+def _tool_recall(args: dict[str, Any]) -> dict[str, Any]:
+    from memory.long_term_memory import LongTermMemory
+
+    query = str(args.get("query") or "").strip()
+    project_id = args.get("project_id")
+    limit = max(1, min(int(args.get("limit") or 5), 50))
+    ltm = LongTermMemory()
+    try:
+        memories = ltm.search_memories_text(
+            query=query,
+            limit=limit,
+            memory_type_filter=args.get("memory_type"),
+            min_evidence=args.get("min_evidence"),
+            project_id=project_id,
+        )
+        summaries = ltm.list_session_summaries(project_id=project_id, limit=min(limit, 10)) if not query else []
+    finally:
+        ltm.close()
+    return {
+        "query": query or None,
+        "project_id": project_id or "all",
+        "recall_mode": "full_text",
+        "memories": memories,
+        "session_summaries": summaries,
+    }
+
+
 def _tool_resolve_model(args: dict[str, Any]) -> dict[str, Any]:
     from agent.model_routing import list_agent_routing, resolve_model
 
@@ -311,6 +366,37 @@ TOOL_SPECS: list[dict[str, Any]] = [
             },
         },
         "handler": _tool_memory_status,
+    },
+    {
+        "name": "ros_remember",
+        "description": "Store a lesson, decision, or verified fact in PostgreSQL long-term memory without requiring an LLM/embedding provider (indexed via Spanish Full-Text Search).",
+        "inputSchema": {
+            "type": "object",
+            "required": ["content"],
+            "properties": {
+                "content": {"type": "string", "description": "Text of the lesson, decision, or fact to remember"},
+                "memory_type": {"type": "string", "enum": ["lesson", "decision", "fact", "pattern", "error"]},
+                "evidence_level": {"type": "string", "enum": ["CIERTO", "PROBABLE", "HIPOTESIS"]},
+                "importance_score": {"type": "number", "description": "0.0 to 1.0 (default 0.6)"},
+                "project_id": {"type": "string", "description": "Optional Hub-and-Spoke project identifier"},
+            },
+        },
+        "handler": _tool_remember,
+    },
+    {
+        "name": "ros_recall",
+        "description": "Search long-term memories in PostgreSQL via Spanish Full-Text Search (no external embedding provider required) or list recent project memories.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "Search query (omit to list most recent memories and summaries)"},
+                "project_id": {"type": "string", "description": "Optional Hub-and-Spoke project filter"},
+                "memory_type": {"type": "string", "enum": ["lesson", "decision", "fact", "pattern", "error"]},
+                "min_evidence": {"type": "string", "enum": ["CIERTO", "PROBABLE", "HIPOTESIS"]},
+                "limit": {"type": "integer", "description": "Max rows (default: 5)"},
+            },
+        },
+        "handler": _tool_recall,
     },
     {
         "name": "ros_resolve_model",

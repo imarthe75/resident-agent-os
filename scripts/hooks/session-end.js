@@ -52,20 +52,54 @@ function appendSummaryToState(agentDir, summary) {
   }
 }
 
+function loadDotenvFallback() {
+  const candidates = [path.resolve(process.cwd(), ".env"), path.resolve(__dirname, "..", "..", ".env")];
+  const seen = new Set();
+  for (const file of candidates) {
+    if (seen.has(file) || !fs.existsSync(file)) continue;
+    seen.add(file);
+    try {
+      const lines = fs.readFileSync(file, "utf-8").split(/\r?\n/);
+      for (const raw of lines) {
+        let line = raw.trim();
+        if (!line || line.startsWith("#")) continue;
+        if (line.startsWith("export ")) line = line.slice(7).trim();
+        const eq = line.indexOf("=");
+        if (eq <= 0) continue;
+        const key = line.slice(0, eq).trim();
+        if (!/^[A-Za-z0-9_]+$/.test(key) || process.env[key] !== undefined) continue;
+        let val = line.slice(eq + 1).trim();
+        if (val.length >= 2 && ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'")))) {
+          val = val.slice(1, -1);
+        } else if (val.includes(" #")) {
+          val = val.split(" #", 1)[0].trimEnd();
+        }
+        process.env[key] = val;
+      }
+    } catch (e) {
+      console.warn(`[session-end] ⚠️  Could not read ${file}: ${e.message}`);
+    }
+  }
+}
+
 function persistToPostgres(state, summary, metrics) {
+  loadDotenvFallback();
   if (process.env.ROS_SKIP_POSTGRES === "1") {
     return { persisted: false, reason: "skipped_by_env" };
   }
-  const password = process.env.POSTGRES_PASSWORD || "";
+  const password = process.env.AGENT_POSTGRES_PASSWORD || process.env.POSTGRES_PASSWORD || "";
   if (!password) {
-    console.log("[session-end] ℹ️  POSTGRES_PASSWORD not set; skipping PostgreSQL session summary persistence");
+    console.log("[session-end] ℹ️  AGENT_POSTGRES_PASSWORD / POSTGRES_PASSWORD not set; skipping PostgreSQL session summary persistence");
     return { persisted: false, reason: "no_password" };
   }
 
-  const host = process.env.POSTGRES_HOST || "localhost";
-  const port = process.env.POSTGRES_PORT || "5432";
-  const user = process.env.POSTGRES_USER || "admin";
-  const db = process.env.POSTGRES_DB || "db_resident_knowledge";
+  const host = process.env.AGENT_POSTGRES_HOST || process.env.POSTGRES_HOST || "127.0.0.1";
+  const isLocal = host === "127.0.0.1" || host === "localhost" || host === "::1";
+  const port = isLocal
+    ? (process.env.AGENT_POSTGRES_HOST_PORT || process.env.AGENT_POSTGRES_PORT || process.env.POSTGRES_HOST_PORT || process.env.POSTGRES_PORT || "5432")
+    : (process.env.AGENT_POSTGRES_PORT || process.env.POSTGRES_PORT || "5432");
+  const user = process.env.AGENT_POSTGRES_USER || process.env.POSTGRES_USER || "admin";
+  const db = process.env.AGENT_POSTGRES_DB || process.env.POSTGRES_DB || "db_resident_knowledge";
 
   const projectId = telemetry.resolveProjectId(telemetry.resolveAgentDir());
   // Parameterized psql variables (:'var') prevent SQL injection and target memory.session_summaries (non-vector).
@@ -73,20 +107,20 @@ function persistToPostgres(state, summary, metrics) {
     "INSERT INTO memory.session_summaries (project_id, session_id, summary, metrics) " +
     "VALUES (:'project_id', :'session_id'::uuid, :'summary', :'metrics'::jsonb);";
 
+  const psqlArgs = [
+    "-v", "ON_ERROR_STOP=1",
+    "-v", `project_id=${projectId}`,
+    "-v", `session_id=${state.session_id}`,
+    "-v", `summary=${summary}`,
+    "-v", `metrics=${JSON.stringify(metrics)}`,
+    "-U", user,
+    "-d", db,
+  ];
+
   try {
-    const result = spawnSync(
+    let result = spawnSync(
       "psql",
-      [
-        "-v", "ON_ERROR_STOP=1",
-        "-v", `project_id=${projectId}`,
-        "-v", `session_id=${state.session_id}`,
-        "-v", `summary=${summary}`,
-        "-v", `metrics=${JSON.stringify(metrics)}`,
-        "-h", host,
-        "-p", port,
-        "-U", user,
-        "-d", db,
-      ],
+      ["-h", host, "-p", port, ...psqlArgs],
       {
         input: sql + "\n",
         env: { ...process.env, PGPASSWORD: password },
@@ -94,6 +128,20 @@ function persistToPostgres(state, summary, metrics) {
         timeout: 5000,
       }
     );
+
+    // Fallback: if host has no `psql` binary, run inside `agent-db` container via docker compose
+    if (result.error && result.error.code === "ENOENT") {
+      result = spawnSync(
+        "docker",
+        ["compose", "exec", "-T", "agent-db", "psql", ...psqlArgs],
+        {
+          input: sql + "\n",
+          env: { ...process.env, PGPASSWORD: password },
+          stdio: ["pipe", "pipe", "pipe"],
+          timeout: 8000,
+        }
+      );
+    }
 
     if (result.error) {
       console.warn(`[session-end] ⚠️  psql not found or failed: ${result.error.message}`);

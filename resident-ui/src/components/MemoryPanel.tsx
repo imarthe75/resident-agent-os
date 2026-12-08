@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import EmptyStateGuide from "@/components/EmptyStateGuide";
 import HelpTooltip from "@/components/HelpTooltip";
 import UsageGuide from "@/components/UsageGuide";
@@ -17,6 +18,57 @@ export default function MemoryPanel() {
     setMemoryProject,
     fetchMemory,
   } = useAgentStore();
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [newContent, setNewContent] = useState("");
+  const [newMemoryType, setNewMemoryType] = useState<"episodic" | "semantic" | "procedural">("semantic");
+  const [newEvidenceLevel, setNewEvidenceLevel] = useState<"CIERTO" | "PROBABLE" | "HIPOTESIS">("CIERTO");
+  const [newImportance, setNewImportance] = useState("0.7");
+  const [saving, setSaving] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+
+  const handleSaveMemory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newContent.trim()) {
+      setSaveFeedback({ ok: false, message: "Escribe el contenido del recuerdo o lección antes de guardar." });
+      return;
+    }
+    setSaving(true);
+    setSaveFeedback(null);
+    try {
+      const res = await fetch("/api/memory", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content: newContent.trim(),
+          memory_type: newMemoryType,
+          evidence_level: newEvidenceLevel,
+          project_id: memoryProject.trim() || undefined,
+          importance_score: Number(newImportance) || 0.7,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSaveFeedback({ ok: false, message: data.error || `HTTP ${res.status}` });
+        return;
+      }
+      setNewContent("");
+      setShowCreateForm(false);
+      setSaveFeedback({
+        ok: true,
+        message: `Recuerdo guardado sin LLM (FTS PostgreSQL, id=${String(data.id).slice(0, 8)}…).`,
+      });
+      await fetchMemory(memoryProject, searchQuery);
+    } catch (err) {
+      setSaveFeedback({
+        ok: false,
+        message: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const getEvidenceStyle = (level: string) => {
     switch ((level || "").toUpperCase()) {
@@ -41,16 +93,16 @@ export default function MemoryPanel() {
             />
           </div>
           <p className="text-xs text-zinc-400 mt-0.5">
-            Consulta recuerdos persistentes en PostgreSQL + pgvector y claves activas en la caché temporal de Valkey.
+            Consulta y registra recuerdos persistentes en PostgreSQL (búsqueda Full-Text en español activa sin LLM/Ollama, más pgvector cuando hay embeddings) y claves activas en Valkey.
           </p>
         </div>
 
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void fetchMemory(memoryProject);
+            void fetchMemory(memoryProject, searchQuery);
           }}
-          className="flex items-center gap-2"
+          className="flex flex-wrap items-center gap-2"
         >
           <label htmlFor="memory-project-filter" className="text-xs font-mono text-zinc-400">
             project_id:
@@ -61,11 +113,22 @@ export default function MemoryPanel() {
             value={memoryProject}
             onChange={(e) => setMemoryProject(e.target.value)}
             placeholder="todos los proyectos"
-            className="bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-green-500 w-44"
+            className="bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-green-500 w-40"
+          />
+          <label htmlFor="memory-text-search" className="text-xs font-mono text-zinc-400">
+            buscar:
+          </label>
+          <input
+            id="memory-text-search"
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="texto libre (FTS español)"
+            className="bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-green-500 w-48"
           />
           <HelpTooltip
-            title="Filtro por proyecto (project_id)"
-            text="Cada proyecto guarda sus recuerdos separados por su identificador (project_id) en la arquitectura Hub-and-Spoke. Déjalo vacío para ver todos o escribe el nombre de un repositorio concreto para aislar su memoria."
+            title="Filtro por proyecto y búsqueda sin LLM"
+            text="Filtra por project_id para aislar un repositorio en el Hub y/o escribe palabras clave para buscar con Full-Text Search (tsvector en español) directamente en PostgreSQL sin necesidad de Ollama ni proveedores de embeddings."
           />
           <button
             type="submit"
@@ -73,12 +136,102 @@ export default function MemoryPanel() {
           >
             ↻ Consultar
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowCreateForm((prev) => !prev);
+              setSaveFeedback(null);
+            }}
+            className="text-xs font-mono px-3 py-1.5 rounded-lg bg-green-900/60 hover:bg-green-800/70 border border-green-700 text-green-100 cursor-pointer"
+          >
+            {showCreateForm ? "✕ Cancelar" : "➕ Guardar recuerdo (sin LLM)"}
+          </button>
         </form>
       </div>
 
-      <UsageGuide title="Cómo consultar la memoria" steps={[
-        "Escribe un project_id y pulsa Consultar para filtrar los recuerdos de PostgreSQL; vacío consulta los proyectos disponibles.",
-        "Los errores de PostgreSQL y Valkey se muestran por separado. Sin conexión no significa que la memoria esté vacía.",
+      {saveFeedback && (
+        <div
+          className={`p-3 rounded-lg border text-xs font-mono ${
+            saveFeedback.ok
+              ? "border-green-800 bg-green-950/40 text-green-200"
+              : "border-red-800 bg-red-950/40 text-red-200"
+          }`}
+        >
+          {saveFeedback.message}
+        </div>
+      )}
+
+      {showCreateForm && (
+        <form
+          onSubmit={handleSaveMemory}
+          className="bg-zinc-900 border border-zinc-700 rounded-lg p-4 space-y-3"
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-mono font-bold uppercase text-green-300">
+              Nuevo recuerdo / lección persistente (PostgreSQL FTS sin embeddings)
+            </h2>
+            <span className="text-[11px] font-mono text-zinc-400">
+              project_id: {memoryProject.trim() || "default"}
+            </span>
+          </div>
+          <textarea
+            value={newContent}
+            onChange={(e) => setNewContent(e.target.value)}
+            rows={3}
+            placeholder="Ej.: En este proyecto las migraciones Alembic usan uuidv7() y timestamptz..."
+            className="w-full bg-zinc-950 border border-zinc-700 rounded-lg p-2.5 text-xs font-mono text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-green-500"
+          />
+          <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
+            <label className="flex items-center gap-1.5 text-zinc-300">
+              Tipo:
+              <select
+                value={newMemoryType}
+                onChange={(e) => setNewMemoryType(e.target.value as "episodic" | "semantic" | "procedural")}
+                className="bg-zinc-950 border border-zinc-700 rounded px-2 py-1 text-zinc-100"
+              >
+                <option value="semantic">semantic (hecho / convención)</option>
+                <option value="procedural">procedural (cómo resolver)</option>
+                <option value="episodic">episodic (incidente / evento)</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-1.5 text-zinc-300">
+              Evidencia:
+              <select
+                value={newEvidenceLevel}
+                onChange={(e) => setNewEvidenceLevel(e.target.value as "CIERTO" | "PROBABLE" | "HIPOTESIS")}
+                className="bg-zinc-950 border border-zinc-700 rounded px-2 py-1 text-zinc-100"
+              >
+                <option value="CIERTO">CIERTO</option>
+                <option value="PROBABLE">PROBABLE</option>
+                <option value="HIPOTESIS">HIPOTESIS</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-1.5 text-zinc-300">
+              Importancia (0–1):
+              <input
+                type="number"
+                min="0"
+                max="1"
+                step="0.1"
+                value={newImportance}
+                onChange={(e) => setNewImportance(e.target.value)}
+                className="w-16 bg-zinc-950 border border-zinc-700 rounded px-2 py-1 text-zinc-100"
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={saving}
+              className="ml-auto px-3 py-1.5 rounded-lg bg-green-700 hover:bg-green-600 disabled:opacity-50 text-white font-bold cursor-pointer"
+            >
+              {saving ? "Guardando..." : "Guardar en PostgreSQL"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      <UsageGuide title="Cómo consultar y alimentar la memoria (funciona sin Ollama)" steps={[
+        "Pulsa «➕ Guardar recuerdo (sin LLM)» o usa la herramienta MCP ros_remember desde tu IDE para guardar decisiones y lecciones con búsqueda Full-Text en español (sin vectores falsos ni proveedor externo).",
+        "Al cerrar sesiones de Claude Code, el hook session-end guarda automáticamente un resumen en memory.session_summaries usando AGENT_POSTGRES_* (o POSTGRES_*).",
         "Las etiquetas CIERTO, PROBABLE e HIPÓTESIS son niveles registrados; revisa la evidencia antes de utilizar un recuerdo.",
       ]} />
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1">
