@@ -91,14 +91,22 @@ def _parse_port(raw: Optional[str], default: int) -> int:
 
 
 def resolve_pg_connection(search_dirs: Optional[Iterable[Path | str]] = None) -> dict[str, object]:
-    """Resolve PostgreSQL connection for agent-db, prioritizing `AGENT_POSTGRES_*` over `POSTGRES_*`.
+    """Resolve PostgreSQL connection for agent-db, prioritizing `ROS_POSTGRES_*` / `AGENT_PG_PASSWORD` over `POSTGRES_*`.
 
-    Using `AGENT_POSTGRES_*` prevents collisions when a consumer project already defines `POSTGRES_*`
-    for its own business database. Honors `AGENT_POSTGRES_HOST_PORT` / `POSTGRES_HOST_PORT` on localhost.
+    Prevents collisions when a consumer project already defines `POSTGRES_*` for its own database.
+    Also supports legacy `AGENT_POSTGRES_*` overrides and honors `POSTGRES_HOST_PORT` on localhost.
     """
     load_dotenv_if_present(search_dirs)
-    host = (os.getenv("AGENT_POSTGRES_HOST") or os.getenv("POSTGRES_HOST") or "127.0.0.1").strip() or "127.0.0.1"
-    if host.lower() in _LOCAL_HOSTS:
+    host = (
+        os.getenv("ROS_POSTGRES_HOST")
+        or os.getenv("AGENT_POSTGRES_HOST")
+        or os.getenv("POSTGRES_HOST")
+        or "127.0.0.1"
+    ).strip() or "127.0.0.1"
+    explicit_ros_port = os.getenv("ROS_POSTGRES_PORT")
+    if explicit_ros_port:
+        port = _parse_port(explicit_ros_port, 5432)
+    elif host.lower() in _LOCAL_HOSTS:
         port = _parse_port(
             os.getenv("AGENT_POSTGRES_HOST_PORT")
             or os.getenv("AGENT_POSTGRES_PORT")
@@ -111,22 +119,31 @@ def resolve_pg_connection(search_dirs: Optional[Iterable[Path | str]] = None) ->
     return {
         "host": host,
         "port": port,
-        "user": os.getenv("AGENT_POSTGRES_USER") or os.getenv("POSTGRES_USER", "admin"),
-        "database": os.getenv("AGENT_POSTGRES_DB") or os.getenv("POSTGRES_DB", "db_resident_knowledge"),
-        "password": os.getenv("AGENT_POSTGRES_PASSWORD") or os.getenv("POSTGRES_PASSWORD", ""),
+        "user": os.getenv("ROS_POSTGRES_USER") or os.getenv("AGENT_POSTGRES_USER") or os.getenv("POSTGRES_USER", "admin"),
+        "database": os.getenv("ROS_POSTGRES_DB") or os.getenv("AGENT_POSTGRES_DB") or os.getenv("POSTGRES_DB", "db_resident_knowledge"),
+        "password": (
+            os.getenv("ROS_POSTGRES_PASSWORD")
+            or os.getenv("AGENT_PG_PASSWORD")
+            or os.getenv("AGENT_POSTGRES_PASSWORD")
+            or os.getenv("POSTGRES_PASSWORD", "")
+        ),
     }
 
 
 def resolve_valkey_connection(search_dirs: Optional[Iterable[Path | str]] = None) -> dict[str, object]:
-    """Resolve Valkey host and port honoring `VALKEY_HOST_PORT` on localhost."""
+    """Resolve Valkey host, port and db, prioritizing `ROS_VALKEY_*` overrides over `VALKEY_*`."""
     load_dotenv_if_present(search_dirs)
-    host = (os.getenv("VALKEY_HOST") or "127.0.0.1").strip() or "127.0.0.1"
-    if host.lower() in _LOCAL_HOSTS:
+    host = (os.getenv("ROS_VALKEY_HOST") or os.getenv("VALKEY_HOST") or "127.0.0.1").strip() or "127.0.0.1"
+    explicit_ros_port = os.getenv("ROS_VALKEY_PORT")
+    if explicit_ros_port:
+        port = _parse_port(explicit_ros_port, 6379)
+    elif host.lower() in _LOCAL_HOSTS:
         port = _parse_port(os.getenv("VALKEY_HOST_PORT") or os.getenv("VALKEY_PORT"), 6379)
     else:
         port = _parse_port(os.getenv("VALKEY_PORT"), 6379)
+    raw_db = os.getenv("ROS_VALKEY_DB") or os.getenv("VALKEY_DB")
     return {
         "host": host,
         "port": port,
-        "db": _parse_port(os.getenv("VALKEY_DB"), 0) if os.getenv("VALKEY_DB") else 0,
+        "db": _parse_port(raw_db, 0) if raw_db else 0,
     }

@@ -87,19 +87,38 @@ function persistToPostgres(state, summary, metrics) {
   if (process.env.ROS_SKIP_POSTGRES === "1") {
     return { persisted: false, reason: "skipped_by_env" };
   }
-  const password = process.env.AGENT_POSTGRES_PASSWORD || process.env.POSTGRES_PASSWORD || "";
+  const password =
+    process.env.ROS_POSTGRES_PASSWORD ||
+    process.env.AGENT_PG_PASSWORD ||
+    process.env.AGENT_POSTGRES_PASSWORD ||
+    process.env.POSTGRES_PASSWORD ||
+    "";
   if (!password) {
-    console.log("[session-end] ℹ️  AGENT_POSTGRES_PASSWORD / POSTGRES_PASSWORD not set; skipping PostgreSQL session summary persistence");
+    console.log("[session-end] ℹ️  ROS_POSTGRES_PASSWORD / AGENT_PG_PASSWORD / POSTGRES_PASSWORD not set; skipping PostgreSQL session summary persistence");
     return { persisted: false, reason: "no_password" };
   }
 
-  const host = process.env.AGENT_POSTGRES_HOST || process.env.POSTGRES_HOST || "127.0.0.1";
+  const host =
+    process.env.ROS_POSTGRES_HOST ||
+    process.env.AGENT_POSTGRES_HOST ||
+    process.env.POSTGRES_HOST ||
+    "127.0.0.1";
   const isLocal = host === "127.0.0.1" || host === "localhost" || host === "::1";
-  const port = isLocal
-    ? (process.env.AGENT_POSTGRES_HOST_PORT || process.env.AGENT_POSTGRES_PORT || process.env.POSTGRES_HOST_PORT || process.env.POSTGRES_PORT || "5432")
-    : (process.env.AGENT_POSTGRES_PORT || process.env.POSTGRES_PORT || "5432");
-  const user = process.env.AGENT_POSTGRES_USER || process.env.POSTGRES_USER || "admin";
-  const db = process.env.AGENT_POSTGRES_DB || process.env.POSTGRES_DB || "db_resident_knowledge";
+  const port =
+    process.env.ROS_POSTGRES_PORT ||
+    (isLocal
+      ? (process.env.AGENT_POSTGRES_HOST_PORT || process.env.AGENT_POSTGRES_PORT || process.env.POSTGRES_HOST_PORT || process.env.POSTGRES_PORT || "5432")
+      : (process.env.AGENT_POSTGRES_PORT || process.env.POSTGRES_PORT || "5432"));
+  const user =
+    process.env.ROS_POSTGRES_USER ||
+    process.env.AGENT_POSTGRES_USER ||
+    process.env.POSTGRES_USER ||
+    "admin";
+  const db =
+    process.env.ROS_POSTGRES_DB ||
+    process.env.AGENT_POSTGRES_DB ||
+    process.env.POSTGRES_DB ||
+    "db_resident_knowledge";
 
   const projectId = telemetry.resolveProjectId(telemetry.resolveAgentDir());
   // Parameterized psql variables (:'var') prevent SQL injection and target memory.session_summaries (non-vector).
@@ -162,6 +181,7 @@ function persistToPostgres(state, summary, metrics) {
 
 function main() {
   const t0 = Date.now();
+  loadDotenvFallback();
   console.log("[session-end] 🔌 Running session-end ritual");
 
   const agentDir = telemetry.resolveAgentDir();

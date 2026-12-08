@@ -2,6 +2,16 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.23 (2026-12-07)
+- **Reorganización del menú de `resident-ui` orientada a valor directo del proyecto:**
+  - La ruta raíz `/` ahora entra en `/roles` (evidencia accionable por rol) en lugar de `/dashboard`.
+  - El menú lateral se simplifica a **6 vistas principales** (`/roles`, `/audit`, `/studio`, `/approvals`, `/specs`, `/memory`) + un bloque colapsable **«Herramientas avanzadas»** (`/gates`, `/capabilities`, `/editor`, `/dashboard`, `/fleet`) que se expande automáticamente al visitar cualquiera de esas rutas, y **⚙️ Configuración y Diagnóstico** al pie.
+  - `/settings` integra **«Diagnóstico y Salud del Entorno»** (`DebugPanel`) como segunda pestaña; `/studio` integra **«Catálogo de Capacidades»** (`CapabilitiesPanel`) como segunda pestaña. Todas las rutas anteriores siguen operativas sin romper enlaces ni pruebas.
+- **Aislamiento completo del Hub en proyectos satélite (`ROS_POSTGRES_*`, `ROS_VALKEY_*`, `AGENT_PG_PASSWORD`):**
+  - `agent/env.py`, `scripts/hooks/session-end.js`, `resident-ui/src/lib/agentData.ts`, `docker-compose.yml` y `.env.example` priorizan `ROS_POSTGRES_*` / `AGENT_PG_PASSWORD` y `ROS_VALKEY_*` (manteniendo compatibilidad con `AGENT_POSTGRES_*` y `POSTGRES_*`/`VALKEY_*`).
+  - `agent/cli.py` (`_mcp_server_config`) genera `.mcp.json` con variables aisladas `ROS_POSTGRES_*` y `ROS_VALKEY_*` sin escribir contraseñas.
+  - `scripts/hooks/session-end.js` carga `.env` desde el inicio de `main()` para resolver también `ROS_PROJECT_ID`.
+
 ## 1.0.22 (2026-12-07)
 - **Memoria persistente siempre activa sin LLM/Ollama (PostgreSQL Full-Text Search en español):**
   - `sql/agent_memory.sql`: columna generada `content_tsv tsvector` (`to_tsvector('spanish', coalesce(content, ''))`) e índice `GIN` (`ix_agent_memory__content_tsv_gin`), idempotente para bases nuevas y existentes.

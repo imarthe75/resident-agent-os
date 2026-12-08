@@ -39,6 +39,29 @@ class EnvLoaderTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"VALKEY_HOST_PORT": "abc"}, clear=True):
             self.assertEqual(resolve_valkey_connection([])["port"], 6379)
 
+    def test_ros_postgres_and_valkey_override_project_env(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            self._write_env(
+                d,
+                "POSTGRES_USER=app_user\nPOSTGRES_DB=app_db\nPOSTGRES_PASSWORD=app_pw\nPOSTGRES_HOST_PORT=55432\n"
+                "VALKEY_HOST=127.0.0.1\nVALKEY_PORT=6379\n"
+                "AGENT_PG_PASSWORD=agent_secret\n"
+                "ROS_POSTGRES_HOST=127.0.0.1\nROS_POSTGRES_PORT=5433\n"
+                "ROS_POSTGRES_USER=admin\nROS_POSTGRES_DB=db_resident_knowledge\n"
+                "ROS_VALKEY_HOST=127.0.0.1\nROS_VALKEY_PORT=6380\nROS_VALKEY_DB=2\n",
+            )
+            with mock.patch.dict(os.environ, {}, clear=True):
+                pg = resolve_pg_connection([d])
+                vk = resolve_valkey_connection([d])
+                self.assertEqual(pg["host"], "127.0.0.1")
+                self.assertEqual(pg["port"], 5433)
+                self.assertEqual(pg["user"], "admin")
+                self.assertEqual(pg["database"], "db_resident_knowledge")
+                self.assertEqual(pg["password"], "agent_secret")
+                self.assertEqual(vk["host"], "127.0.0.1")
+                self.assertEqual(vk["port"], 6380)
+                self.assertEqual(vk["db"], 2)
+
     def test_agent_postgres_overrides_project_postgres(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             self._write_env(

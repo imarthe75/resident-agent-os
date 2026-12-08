@@ -648,11 +648,11 @@ function tcpProbe(host: string, port: number, timeoutMs = 1500): Promise<void> {
 
 function resolveAgentPostgresConfig() {
   return {
-    host: process.env.AGENT_POSTGRES_HOST || process.env.POSTGRES_HOST || "127.0.0.1",
-    port: parseInt(process.env.AGENT_POSTGRES_PORT || process.env.POSTGRES_PORT || "5432", 10),
-    user: process.env.AGENT_POSTGRES_USER || process.env.POSTGRES_USER || "admin",
-    database: process.env.AGENT_POSTGRES_DB || process.env.POSTGRES_DB || "db_resident_knowledge",
-    password: process.env.AGENT_POSTGRES_PASSWORD || process.env.POSTGRES_PASSWORD || "",
+    host: process.env.ROS_POSTGRES_HOST || process.env.AGENT_POSTGRES_HOST || process.env.POSTGRES_HOST || "127.0.0.1",
+    port: parseInt(process.env.ROS_POSTGRES_PORT || process.env.AGENT_POSTGRES_PORT || process.env.POSTGRES_PORT || "5432", 10),
+    user: process.env.ROS_POSTGRES_USER || process.env.AGENT_POSTGRES_USER || process.env.POSTGRES_USER || "admin",
+    database: process.env.ROS_POSTGRES_DB || process.env.AGENT_POSTGRES_DB || process.env.POSTGRES_DB || "db_resident_knowledge",
+    password: process.env.ROS_POSTGRES_PASSWORD || process.env.AGENT_PG_PASSWORD || process.env.AGENT_POSTGRES_PASSWORD || process.env.POSTGRES_PASSWORD || "",
   };
 }
 

@@ -131,6 +131,12 @@ def _mcp_server_config(framework_root: Path, project_id: str) -> dict[str, Any]:
                 "env": {
                     "PYTHONPATH": str(framework_root),
                     "ROS_PROJECT_ID": project_id,
+                    "ROS_VALKEY_HOST": str(vk_cfg["host"]),
+                    "ROS_VALKEY_PORT": str(vk_cfg["port"]),
+                    "ROS_POSTGRES_HOST": str(pg_cfg["host"]),
+                    "ROS_POSTGRES_PORT": str(pg_cfg["port"]),
+                    "ROS_POSTGRES_USER": str(pg_cfg["user"]),
+                    "ROS_POSTGRES_DB": str(pg_cfg["database"]),
                     "VALKEY_HOST": str(vk_cfg["host"]),
                     "VALKEY_HOST_PORT": str(vk_cfg["port"]),
                     "POSTGRES_HOST": str(pg_cfg["host"]),
