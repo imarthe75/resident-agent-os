@@ -2,6 +2,14 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.24 (2026-12-09)
+- **Aporte de proyecto consumidor integrado (verificadores, estándares, skill y compuerta ejecutable):**
+  - `verifiers/checks.py`, `verifiers/stacks.py`, `verifiers/personal_data.py` y `scripts/micro_audit.py`: corrección de falsos positivos y omisiones detectadas en proyectos Spring/FastAPI/Angular/PostgreSQL (tablas particionadas, tablas eliminadas, anotaciones Java con llaves, detección correcta de Angular frente a Express, volúmenes en servicios sin estado y errores explícitos ante configuración inválida de datos personales).
+  - `rules/common/lessons.md` y `skills/auditoria-codigo/references/estandar-maestro.md`: incorporadas las lecciones 11–19 y la escala de severidad y SLA de remediación (§11).
+  - `skills/receta-de-proyecto/SKILL.md`: nueva skill para definir una receta única por proyecto entre múltiples agentes (indexada en `skills/README.md`).
+  - `scripts/quality_gate.py` y `templates/quality-gate/`: compuerta de calidad configurable para pre-commit (`lefthook.yml`) y CI (`github-actions.yml`), incluida en `ITEMS` de `scripts/distribute_framework.py` para distribuirla a repositorios destino.
+  - `tests/test_verificadores_proyecto_consumidor.py`: 19 pruebas de regresión sobre las correcciones en verificadores y auditoría local.
+
 ## 1.0.23 (2026-12-07)
 - **Reorganización del menú de `resident-ui` orientada a valor directo del proyecto:**
   - La ruta raíz `/` ahora entra en `/roles` (evidencia accionable por rol) en lugar de `/dashboard`.

@@ -7,82 +7,11 @@ from typing import Callable, Dict, List
 
 CUMPLE, NO_CUMPLE, NO_EVALUADO = "CUMPLE", "NO_CUMPLE", "NO_EVALUADO"
 SKIP_DIRS = {
-    ".git",
-    "node_modules",
-    "target",
-    "build",
-    "dist",
-    "__pycache__",
-    ".venv",
-    "venv",
-    "data",
-    ".angular",
-    ".next",
-    ".nuxt",
-    "coverage",
-    ".cache",
-    ".agents",
-    ".claude",
-    ".agent",
-    ".cursor",
-    ".opencode",
-    ".gemini",
-    ".codex",
+    ".git", ".github-runner", "vendor", "node_modules", "target", "build", "dist", "__pycache__",
+    ".venv", "venv", "data", "backups", ".angular", ".next", ".nuxt", "coverage", ".cache",
+    ".agents", ".claude", ".agent", ".cursor", ".opencode", ".gemini", ".codex",
 }
-
 _KIT_EXACT_RELS = frozenset({"sql/agent_memory.sql"})
-
-
-def is_framework_self_repo(root: Path) -> bool:
-    """True only when `root` IS the resident-agent-os framework source repo itself (not a consumer project with the kit)."""
-    if not ((root / "tests" / "test_version_consistency.py").is_file() and (root / "resident-ui" / "package.json").is_file()):
-        return False
-    pyproject = root / "pyproject.toml"
-    if pyproject.is_file():
-        try:
-            if re.search(r'^\s*name\s*=\s*["\']resident-agent-os["\']', pyproject.read_text(encoding="utf-8", errors="replace"), re.MULTILINE):
-                return True
-        except OSError:
-            return False
-    return False
-
-
-def kit_skip_top_dirs(root: Path) -> set[str]:
-    """Top-level directories belonging to an installed Resident Agent OS / ORG kit in a consumer project.
-
-    These are agent governance/tooling assets, never application source code, so they must not pollute
-    project findings or show up as phantom project modules. Empty when auditing resident-agent-os itself.
-    """
-    if is_framework_self_repo(root):
-        return set()
-    skip: set[str] = set()
-    has_kit_marker = (root / ".agent").is_dir() or (root / ".framework-manifest.json").is_file() or (root / "AGENTS.md").is_file()
-    if (root / "verifiers" / "checks.py").is_file():
-        skip.add("verifiers")
-    if (root / "agent" / "cli.py").is_file() and (root / "agent" / "version.py").is_file():
-        skip.add("agent")
-    if (root / "memory" / "long_term_memory.py").is_file():
-        skip.add("memory")
-    if (root / "resident-ui" / "package.json").is_file():
-        try:
-            if '"resident-ui"' in (root / "resident-ui" / "package.json").read_text(encoding="utf-8", errors="replace"):
-                skip.add("resident-ui")
-        except OSError:
-            skip.add("resident-ui")
-    if (root / "skills").is_dir() and any((root / "skills").glob("*/SKILL.md")):
-        skip.add("skills")
-    if has_kit_marker:
-        for d in ("agents", "commands", "hooks", "rules"):
-            if (root / d).is_dir():
-                skip.add(d)
-    return skip
-
-
-def is_kit_excluded_rel(root: Path, rel_posix: str) -> bool:
-    """True when a repo-relative POSIX path belongs to the installed agent kit inside a consumer project."""
-    if is_framework_self_repo(root):
-        return False
-    return rel_posix in _KIT_EXACT_RELS
 
 
 @dataclass
@@ -104,14 +33,67 @@ def _files(root: Path, suffixes) -> List[Path]:
             dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS and d not in kit_top]
         else:
             dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
-        for f in filenames:
-            if not f.endswith(tuple(suffixes)):
+        for name in filenames:
+            if not name.endswith(tuple(suffixes)):
                 continue
-            p = cur / f
-            if not self_repo and p.relative_to(root).as_posix() in _KIT_EXACT_RELS:
+            path = cur / name
+            if not self_repo and path.relative_to(root).as_posix() in _KIT_EXACT_RELS:
                 continue
-            out.append(p)
+            out.append(path)
     return sorted(out)
+
+
+def is_framework_self_repo(root: Path) -> bool:
+    """Return whether root is the framework source repository rather than a consumer project."""
+    if not ((root / "tests" / "test_version_consistency.py").is_file() and (root / "resident-ui" / "package.json").is_file()):
+        return False
+    pyproject = root / "pyproject.toml"
+    if not pyproject.is_file():
+        return False
+    try:
+        return bool(re.search(
+            r'^\s*name\s*=\s*["\']resident-agent-os["\']',
+            pyproject.read_text(encoding="utf-8", errors="replace"),
+            re.MULTILINE,
+        ))
+    except OSError:
+        return False
+
+
+def kit_skip_top_dirs(root: Path) -> set[str]:
+    """Identify top-level installed agent-kit directories that are not application source."""
+    if is_framework_self_repo(root):
+        return set()
+    skip: set[str] = set()
+    has_kit_marker = (
+        (root / ".agent").is_dir()
+        or (root / ".framework-manifest.json").is_file()
+        or (root / "AGENTS.md").is_file()
+    )
+    if (root / "verifiers" / "checks.py").is_file():
+        skip.add("verifiers")
+    if (root / "agent" / "cli.py").is_file() and (root / "agent" / "version.py").is_file():
+        skip.add("agent")
+    if (root / "memory" / "long_term_memory.py").is_file():
+        skip.add("memory")
+    if (root / "resident-ui" / "package.json").is_file():
+        try:
+            if '"resident-ui"' in (root / "resident-ui" / "package.json").read_text(encoding="utf-8"):
+                skip.add("resident-ui")
+        except OSError:
+            skip.add("resident-ui")
+    if (root / "skills").is_dir() and any((root / "skills").glob("*/SKILL.md")):
+        skip.add("skills")
+    if has_kit_marker:
+        for name in ("agents", "commands", "hooks", "rules"):
+            if (root / name).is_dir():
+                skip.add(name)
+    return skip
+
+
+def is_kit_excluded_rel(root: Path, rel_posix: str) -> bool:
+    """Return whether a repository-relative path is an installed framework asset."""
+    return not is_framework_self_repo(root) and rel_posix in _KIT_EXACT_RELS
 
 
 def _strip_sql_comments(sql: str) -> str:
@@ -121,6 +103,27 @@ def _strip_sql_comments(sql: str) -> str:
 
 _CREATE_TABLE = re.compile(r'CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?P<name>(?:"?[\w]+"?\.)?"?[\w]+"?)\s*\((?P<body>.*?)\)\s*(?:;|PARTITION|INHERITS|WITH|TABLESPACE|$)',
                            re.IGNORECASE | re.DOTALL)
+_DROP_TABLE = re.compile(r'DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?P<name>(?:"?[\w]+"?\.)?"?[\w]+"?)', re.IGNORECASE)
+
+
+def _active_sql_tables(files: List[Path]) -> set[str]:
+    """Devuelve las tablas que permanecen vivas tras aplicar CREATE/DROP TABLE en orden de archivo."""
+    active: set[str] = set()
+    for f in files:
+        if f.name == "schema.sql" and f.parent.name == "schema":
+            continue
+        sql = _strip_sql_comments(f.read_text(encoding="utf-8", errors="replace"))
+        events = []
+        for m in _CREATE_TABLE.finditer(sql):
+            events.append((m.start(), "create", m.group("name").replace('"', "").split(".")[-1].lower()))
+        for m in _DROP_TABLE.finditer(sql):
+            events.append((m.start(), "drop", m.group("name").replace('"', "").split(".")[-1].lower()))
+        for _, kind, tname in sorted(events, key=lambda x: x[0]):
+            if kind == "create":
+                active.add(tname)
+            else:
+                active.discard(tname)
+    return active
 
 
 def _split_columns(body: str) -> List[str]:
@@ -136,35 +139,111 @@ def _split_columns(body: str) -> List[str]:
     return [p for p in parts if p]
 
 
+_ADD_PK = re.compile(
+    r'ALTER\s+TABLE\s+(?:ONLY\s+)?(?P<name>(?:"?[\w]+"?\.)?"?[\w]+"?)\s+'
+    r'ADD\s+(?:CONSTRAINT\s+"?\w+"?\s+)?PRIMARY\s+KEY\s*\((?P<cols>[^)]+)\)',
+    re.IGNORECASE,
+)
+
+
+_ATTACH_PARTITION = re.compile(
+    r'ALTER\s+TABLE\s+(?:ONLY\s+)?(?P<parent>(?:"?\w+"?\.)?"?\w+"?)\s+'
+    r'ATTACH\s+PARTITION\s+(?P<child>(?:"?\w+"?\.)?"?\w+"?)',
+    re.IGNORECASE,
+)
+
+
 def pk_uuid(root: Path) -> Result:
-    """Every table created in a .sql file has a primary key of type uuid (no integer/bigint/serial/identity)."""
+    """Every live table created in a .sql file has a primary key of type uuid (no integer/bigint/serial/identity)."""
+    sql_files = _files(root, (".sql",))
+    snapshot_path = root / "db" / "schema" / "schema.sql"
+    snapshot_tables: set[str] = set()
+    if snapshot_path.is_file():
+        snap_sql = _strip_sql_comments(snapshot_path.read_text(encoding="utf-8", errors="replace"))
+        snapshot_tables = {
+            m.group("name").replace('"', "").split(".")[-1].lower()
+            for m in _CREATE_TABLE.finditer(snap_sql)
+        }
+    active_migrations = _active_sql_tables(sql_files)
     bad, checked = [], 0
-    for f in _files(root, (".sql",)):
+    for f in sql_files:
+        is_snapshot = f == snapshot_path
         sql = _strip_sql_comments(f.read_text(encoding="utf-8", errors="replace"))
+        file_col_types: Dict[tuple, tuple] = {}
+        file_pks: Dict[tuple, bool] = {}
+        file_partition_keys: Dict[str, tuple] = {}
+        partition_parent: Dict[str, str] = {}
+        file_rel = str(f.relative_to(root))
         for m in _CREATE_TABLE.finditer(sql):
+            qualified = m.group("name").replace('"', "").lower()
+            if qualified.startswith(("auditoria.", "auditoria_control.", "migraciones.", "memoria.")):
+                continue
             name, cols = m.group("name").replace('"', ""), _split_columns(m.group("body"))
+            short_name = qualified.split(".")[-1]
+            if not is_snapshot:
+                if short_name not in active_migrations:
+                    continue
+                if snapshot_tables and short_name in snapshot_tables:
+                    continue
             pk_cols = []
             for c in cols:
                 mt = re.match(r'^PRIMARY\s+KEY\s*\(([^)]*)\)', c, re.IGNORECASE)
                 if mt:
-                    pk_cols += [x.strip().strip('"') for x in mt.group(1).split(",")]
+                    pk_cols += [x.strip().strip('"').lower() for x in mt.group(1).split(",")]
+            partition_match = re.match(
+                r'\s+BY\s+\w+\s*\(\s*"?(\w+)"?\s*\)',
+                sql[m.end():],
+                re.IGNORECASE,
+            )
+            partition_key = partition_match.group(1).lower() if partition_match else None
+            if partition_key:
+                file_partition_keys[short_name] = (partition_key, set(pk_cols))
             for c in cols:
                 cm = re.match(r'^"?(\w+)"?\s+([\w\[\]\(\), ]+?)(?:\s|$)(.*)$', c, re.DOTALL)
                 if not cm or cm.group(1).upper() in ("CONSTRAINT", "PRIMARY", "FOREIGN", "UNIQUE", "CHECK", "EXCLUDE", "LIKE"):
                     continue
-                col, typ, rest = cm.group(1), cm.group(2).strip().lower(), cm.group(3)
+                col, typ, rest = cm.group(1).lower(), cm.group(2).strip().lower(), cm.group(3)
+                file_col_types[(short_name, col)] = (typ, rest, name)
                 is_pk = bool(re.search(r"PRIMARY\s+KEY", rest, re.IGNORECASE)) or col in pk_cols
-                if not is_pk:
-                    continue
-                checked += 1
-                if not typ.startswith("uuid") or re.search(r"GENERATED\s+(ALWAYS|BY\s+DEFAULT)\s+AS\s+IDENTITY", rest, re.IGNORECASE):
-                    bad.append(f"{f.relative_to(root)}: {name}.{col} es {typ or '?'} (se esperaba uuid)")
+                if is_pk:
+                    file_pks[(short_name, col)] = True
+        for m in _ATTACH_PARTITION.finditer(sql):
+            parent = m.group("parent").replace('"', "").split(".")[-1].lower()
+            child = m.group("child").replace('"', "").split(".")[-1].lower()
+            partition_parent[child] = parent
+        for m in _ADD_PK.finditer(sql):
+            qualified = m.group("name").replace('"', "").lower()
+            if qualified.startswith(("auditoria.", "auditoria_control.", "migraciones.", "memoria.")):
+                continue
+            short_name = qualified.split(".")[-1]
+            if not is_snapshot and (short_name not in active_migrations or (snapshot_tables and short_name in snapshot_tables)):
+                continue
+            cols_list = [x.strip().strip('"').lower() for x in m.group("cols").split(",")]
+            pkey_owner = partition_parent.get(short_name, short_name)
+            if pkey_owner in file_partition_keys:
+                pkey, prev_pks = file_partition_keys[pkey_owner]
+                file_partition_keys[pkey_owner] = (pkey, prev_pks | set(cols_list))
+            if short_name in partition_parent and pkey_owner in file_partition_keys:
+                pkey, _ = file_partition_keys[pkey_owner]
+                file_partition_keys[short_name] = (pkey, set(cols_list))
+            for col in cols_list:
+                if (short_name, col) in file_col_types:
+                    file_pks[(short_name, col)] = True
+        for short_name, col in sorted(file_pks):
+            typ, rest, display_name = file_col_types[(short_name, col)]
+            checked += 1
+            pkey, pk_set = file_partition_keys.get(short_name, (None, set()))
+            if pkey and len(pk_set) > 1 and col == pkey:
+                continue
+            if not typ.startswith("uuid") or re.search(r"GENERATED\s+(ALWAYS|BY\s+DEFAULT)\s+AS\s+IDENTITY", rest, re.IGNORECASE):
+                bad.append(f"{file_rel}: {display_name}.{col} es {typ or '?'} (se esperaba uuid)")
     if checked == 0:
         return Result("pk_uuid", NO_EVALUADO, "static", ["no se encontró ninguna llave primaria en archivos .sql"], 0)
     return Result("pk_uuid", NO_CUMPLE if bad else CUMPLE, "static", bad, checked)
 
 
 _STATEFUL = re.compile(r"(postgres|pgvector|mysql|mariadb|mongo|valkey|redis|seaweed|minio|elasticsearch|opensearch|rabbitmq|kafka|redpanda|clickhouse)", re.IGNORECASE)
+_STATELESS_EXPORTER = re.compile(r"(?:^|[-_/])[\w-]*exporter(?=[:@/]|$)", re.IGNORECASE)
 
 
 def compose_volumes(root: Path, data_root: str = None) -> Result:
@@ -180,6 +259,8 @@ def compose_volumes(root: Path, data_root: str = None) -> Result:
         for name, svc in (doc.get("services") or {}).items():
             if not isinstance(svc, dict) or not _STATEFUL.search(str(svc.get("image", ""))):
                 continue
+            if _STATELESS_EXPORTER.search(name) or _STATELESS_EXPORTER.search(str(svc.get("image", ""))):
+                continue
             checked += 1
             vols = [v for v in (svc.get("volumes") or [])]
             ok = False
@@ -194,31 +275,79 @@ def compose_volumes(root: Path, data_root: str = None) -> Result:
     return Result("compose_volumes", NO_CUMPLE if bad else CUMPLE, "static", bad, checked)
 
 
+_AUDIT_INFRA_TABLES = {
+    "log_auditoria",
+    "aplicadas",
+}
+
+
 def audit_triggers(root: Path) -> Result:
-    """HEURISTIC: every table created in .sql files has some trigger whose name mentions 'audit'/'auditoria' on it, or is enabled with auditoria.habilitar_auditoria('schema.table') / asignar_triggers(...). It does not prove the
+    """HEURISTIC: every live business table created in .sql files has some trigger whose name mentions 'audit'/'auditoria' on it, or is enabled with auditoria.habilitar_auditoria('schema.table') / asignar_triggers(...). It does not prove the
     trigger function logs the right thing; it proves a trigger was declared."""
-    tables, trig = {}, set()
-    for f in _files(root, (".sql",)):
+    sql_files = _files(root, (".sql",))
+    snapshot_path = root / "db" / "schema" / "schema.sql"
+    active_migrations = _active_sql_tables(sql_files)
+    snapshot_tables: set[str] = set()
+    if snapshot_path.is_file():
+        snap_sql = _strip_sql_comments(snapshot_path.read_text(encoding="utf-8", errors="replace"))
+        snapshot_tables = {
+            m.group("name").replace('"', "").split(".")[-1].lower()
+            for m in _CREATE_TABLE.finditer(snap_sql)
+        }
+    tables, trig, partition_parent = {}, set(), {}
+    for f in sql_files:
+        is_snapshot = f == snapshot_path
         sql = _strip_sql_comments(f.read_text(encoding="utf-8", errors="replace"))
         for m in _CREATE_TABLE.finditer(sql):
             qualified = m.group("name").replace('"', "").lower()
-            if qualified.startswith(("auditoria.", "auditoria_control.")):
-                continue   # the audit installer's own tables (log, partitions, anchor) are not audited by themselves
-            tables[qualified.split(".")[-1]] = f"{f.relative_to(root)}"
+            if qualified.startswith(("auditoria.", "auditoria_control.", "migraciones.", "memoria.")):
+                continue   # infrastructure, migrations and agent memory schemas are excluded
+            short = qualified.split(".")[-1]
+            if not is_snapshot and short not in active_migrations:
+                continue
+            tables[short] = f"{f.relative_to(root)}"
+        for m in re.finditer(
+            r'ALTER\s+TABLE\s+(?:ONLY\s+)?(?P<parent>(?:"?\w+"?\.)?"?\w+"?)\s+'
+            r'ATTACH\s+PARTITION\s+(?P<child>(?:"?\w+"?\.)?"?\w+"?)',
+            sql,
+            re.IGNORECASE,
+        ):
+            parent = m.group("parent").replace('"', "").split(".")[-1].lower()
+            child = m.group("child").replace('"', "").split(".")[-1].lower()
+            partition_parent[child] = parent
         for m in re.finditer(r'CREATE\s+(?:OR\s+REPLACE\s+)?TRIGGER\s+"?(\w+)"?.*?\bON\s+(?:"?\w+"?\.)?"?(\w+)"?', sql, re.IGNORECASE | re.DOTALL):
             if re.search(r"audit", m.group(1), re.IGNORECASE):
                 trig.add(m.group(2).lower())
         # The standard installer enables auditing per table with a function call instead of a CREATE TRIGGER statement.
-        for m in re.finditer(r"auditoria\.(?:habilitar_auditoria|asignar_triggers)\s*\(\s*'(?:\"?\w+\"?\.)?\"?(\w+)\"?'", sql, re.IGNORECASE):
+        # audit_biu may be assigned in development migrations; audit_aiud can be enabled separately at go-live.
+        for m in re.finditer(r"auditoria\.(?:habilitar_auditoria|asignar_triggers|asignar_biu)\s*\(\s*'(?:\"?\w+\"?\.)?\"?(\w+)\"?'", sql, re.IGNORECASE):
             trig.add(m.group(1).lower())
-    own = {t: f for t, f in tables.items() if t not in ("log_auditoria",)}
+    own = {t: f for t, f in tables.items() if t not in _AUDIT_INFRA_TABLES}
     if not own:
         return Result("audit_triggers", NO_EVALUADO, "heuristic", ["no hay tablas en archivos .sql"], 0)
-    missing = [f"{f}: la tabla '{t}' no tiene trigger de auditoría declarado" for t, f in sorted(own.items()) if t not in trig]
+    missing = [
+        f"{f}: la tabla '{t}' no tiene trigger de auditoría declarado"
+        for t, f in sorted(own.items())
+        if t not in trig and partition_parent.get(t) not in trig
+    ]
     return Result("audit_triggers", NO_CUMPLE if missing else CUMPLE, "heuristic", missing, len(own))
 
 
 _ROUTE_PY = re.compile(r"^@(?:\w+)\.(get|post|put|patch|delete)\(\s*[\"']([^\"']+)", re.MULTILINE)
+_WEBHOOK_PATH = re.compile(r"(?:^|/)webhooks?(?:/|$)", re.IGNORECASE)
+_HTTP_AUTH_DEPENDENCY = re.compile(r"\bDepends\s*\(\s*(?:get_current_user|get_\w+_user)\s*\)")
+_INTERNAL_KEY_DEPENDENCY = re.compile(r"\bDepends\s*\(\s*_check_internal_key\s*\)")
+_WEBHOOK_REJECTION = r"\b(401|403|503)\b|HTTP_40[13]|HTTP_503"
+
+
+def _python_function_block(text: str, name: str) -> str:
+    """Return one top-level Python function, excluding the following declaration."""
+    match = re.search(rf"(?m)^(?:async\s+)?def\s+{re.escape(name)}\s*\(", text)
+    if not match:
+        return ""
+    next_declaration = re.search(r"(?m)^(?:async\s+)?def\s+|^class\s+|^@", text[match.end():])
+    end = match.end() + next_declaration.start() if next_declaration else len(text)
+    return text[match.start():end]
 
 
 def _stack_routes(root: Path):
@@ -262,15 +391,37 @@ def endpoints_auth(root: Path, auth_regex: str = None) -> Result:
     bad, checked = [], 0
     for f in _files(root, (".py",)):
         text = f.read_text(encoding="utf-8", errors="replace")
+        internal_key_helper = _python_function_block(text, "_check_internal_key")
+        valid_internal_key = (
+            "compare_digest" in internal_key_helper
+            and bool(re.search(_WEBHOOK_REJECTION, internal_key_helper))
+        )
         for m in _ROUTE_PY.finditer(text):
             if m.group(1) == "get":
                 continue
             checked += 1
-            end = text.find("\n@", m.end())
-            block = text[m.start(): end if end != -1 else len(text)]
-            sig_end = block.find("):")
-            signature = block[: sig_end if sig_end != -1 else min(len(block), 600)]
-            if not rx.search(m.group(0) + signature) and not _declared_public(root, m.group(1).upper(), m.group(2)):
+            def_match = re.search(r"^\s*(?:async\s+)?def\s+", text[m.end():], re.MULTILINE)
+            if def_match:
+                sig_start = m.end() + def_match.start()
+                paren_open = text.find("(", sig_start)
+                if paren_open != -1:
+                    depth, i = 0, paren_open
+                    while i < len(text):
+                        if text[i] == "(":
+                            depth += 1
+                        elif text[i] == ")":
+                            depth -= 1
+                            if depth == 0:
+                                break
+                        i += 1
+                    colon = text.find(":", i)
+                    signature = text[m.start(): (colon + 1 if colon != -1 else min(len(text), i + 80))]
+                else:
+                    signature = text[m.start(): min(len(text), m.start() + 600)]
+            else:
+                signature = text[m.start(): min(len(text), m.start() + 600)]
+            has_internal_key = valid_internal_key and bool(_INTERNAL_KEY_DEPENDENCY.search(signature))
+            if not rx.search(signature) and not has_internal_key and not _declared_public(root, m.group(1).upper(), m.group(2)):
                 bad.append(f"{f.relative_to(root)}: {m.group(1).upper()} {m.group(2)} sin dependencia de autenticación reconocible")
     from verifiers import stacks
     java_texts = [f.read_text(encoding="utf-8", errors="replace") for f in _files(root, stacks.JAVA_SUFFIXES) if not _is_test(str(f.relative_to(root)))]
@@ -544,29 +695,33 @@ def no_silent_except(root: Path) -> Result:
 
 
 def webhooks_fail_closed(root: Path) -> Result:
-    """HEURISTIC: a route whose path contains 'webhook' must authenticate the caller and fail closed: compare a configured secret in constant
-    time AND answer 401/403/503 when the secret is missing or wrong. FastAPI: hmac.compare_digest. Spring: MessageDigest.isEqual.
-    NestJS/Express: crypto.timingSafeEqual. The check reads the handler itself; a comparison delegated to another function or a filter is
-    not seen (move it into the handler or document it). Other frameworks are NOT evaluated."""
+    """HEURISTIC: webhook routes must use known fail-closed auth or verify a shared secret in constant time."""
     bad, checked = [], 0
     for f in _files(root, (".py",)):
         text = f.read_text(encoding="utf-8", errors="replace")
         for m in _ROUTE_PY.finditer(text):
-            if "webhook" not in m.group(2).lower():
+            if not _WEBHOOK_PATH.search(m.group(2)):
                 continue
             checked += 1
             end = text.find("\n@", m.end())
             block = text[m.start(): end if end != -1 else len(text)]
-            if not re.search(r"compare_digest", block):
+            if _HTTP_AUTH_DEPENDENCY.search(block):
+                continue
+            secret_check = block
+            if _INTERNAL_KEY_DEPENDENCY.search(block):
+                secret_check = _python_function_block(text, "_check_internal_key")
+            if not re.search(r"compare_digest", secret_check):
                 bad.append(f"{f.relative_to(root)}: {m.group(2)} no compara el secreto en tiempo constante (hmac.compare_digest)")
-            if not re.search(r"\b(401|403|503)\b|HTTP_40[13]|HTTP_503", block):
+            if not re.search(_WEBHOOK_REJECTION, secret_check):
                 bad.append(f"{f.relative_to(root)}: {m.group(2)} no responde 401/403/503 cuando falta o no coincide el secreto")
     const_time = {"spring": r"MessageDigest\.isEqual", "nestjs": r"timingSafeEqual", "express": r"timingSafeEqual"}
     reject = r"\b(401|403|503)\b|UNAUTHORIZED|FORBIDDEN|SERVICE_UNAVAILABLE|Unauthorized\w*Exception|Forbidden\w*Exception|ServiceUnavailable\w*Exception"
     for rel, r in _stack_routes(root):
-        if "webhook" not in r.path.lower():
+        if not _WEBHOOK_PATH.search(r.path):
             continue
         checked += 1
+        if r.authorized:
+            continue
         if not re.search(const_time[r.framework], r.body):
             bad.append(f"{rel}:{r.line}: {r.path} no compara el secreto en tiempo constante ({const_time[r.framework].replace(chr(92), '')})")
         if not re.search(reject, r.body):
@@ -625,7 +780,7 @@ _OBS_KINDS = {
                "files": (".java", ".kt", ".xml", ".gradle", ".kts", ".properties", ".yml", ".yaml"),
                "health": r"spring-boot-starter-actuator|Mapping\(\s*(?:value\s*=\s*)?[\"'][^\"']*health",
                "readiness": r"management\.endpoint\.health\.probes\.enabled|livenessState|readinessState|/health/ready|/readyz?|/readiness",
-               "structured_log": r"logging\.structured\.format|logstash-logback-encoder|JsonLayout|net\.logstash\.logback",
+               "structured_log": r"logging\.structured\.format|logging:\s*\n[ \t]+structured:\s*\n[ \t]+format:|logstash-logback-encoder|JsonLayout|net\.logstash\.logback",
                "status_503": r"SERVICE_UNAVAILABLE|503",
                "correlation": r"micrometer-tracing|spring-cloud-sleuth|opentelemetry|MDC\.put\s*\(|X-Request-Id|X-Correlation-Id|traceparent"},
     "fastapi": {"build": (), "marker": r"FastAPI\(", "files": (".py", ".toml", ".txt", ".cfg"),
@@ -740,12 +895,19 @@ def dependencies_current(root: Path, rows=None) -> Result:
     return Result("dependencies_current", CUMPLE, "network", detail, len(resolved))
 
 
-
-# --------------------------------------------------------------------------------------------- data dictionary and personal data
-_COMMENT_ON = re.compile(r"COMMENT\s+ON\s+(?P<kind>TABLE|COLUMN)\s+(?P<ref>[\w.\"]+)\s+IS\s+'(?P<text>(?:[^']|'')*)'", re.IGNORECASE)
-_ALTER_ADD_COLUMN = re.compile(r'ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(?P<t>(?:"?\w+"?\.)?"?\w+"?)\s+ADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(?P<c>\w+)"?\s+(?P<ty>[\w]+)', re.IGNORECASE)
-_SELF_EXPLANATORY = {"id", "ref", "row_version", "fecha_creacion", "fecha_modificacion", "usuario_creacion", "usuario_modificacion", "activo", "borrado",
-                     "created_at", "updated_at", "created_by", "updated_by"}
+_COMMENT_ON = re.compile(
+    r"COMMENT\s+ON\s+(?P<kind>TABLE|COLUMN)\s+(?P<ref>[\w.\"]+)\s+IS\s+'(?P<text>(?:[^']|'')*)'",
+    re.IGNORECASE,
+)
+_ALTER_ADD_COLUMN = re.compile(
+    r'ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(?P<t>(?:"?\w+"?\.)?"?\w+"?)\s+'
+    r'ADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(?P<c>\w+)"?\s+(?P<ty>[\w]+)',
+    re.IGNORECASE,
+)
+_SELF_EXPLANATORY = {
+    "id", "ref", "row_version", "fecha_creacion", "fecha_modificacion", "usuario_creacion",
+    "usuario_modificacion", "activo", "borrado", "created_at", "updated_at", "created_by", "updated_by",
+}
 _TABLE_CONSTRAINT = ("CONSTRAINT", "PRIMARY", "FOREIGN", "UNIQUE", "CHECK", "EXCLUDE", "LIKE")
 
 
@@ -753,77 +915,121 @@ def _short(name: str) -> str:
     return name.replace('"', "").split(".")[-1].lower()
 
 
+def _add_model_column(tables, table: str, column: str, data_type: str, relative: str) -> None:
+    columns = tables.setdefault(table, [])
+    for index, existing in enumerate(columns):
+        if existing[0] == column:
+            columns[index] = (column, data_type, relative)
+            return
+    columns.append((column, data_type, relative))
+
+
 def schema_model(root: Path):
-    """(columnas, comentarios de tabla, comentarios de columna) leídos de los .sql: {tabla: [(columna, tipo, archivo)]}, {tabla: texto}, {(tabla, col): texto}."""
-    tables, tcomments, ccomments = {}, {}, {}
-    for f in _files(root, (".sql",)):
-        raw = f.read_text(encoding="utf-8", errors="replace")
-        rel = str(f.relative_to(root))
-        for m in _COMMENT_ON.finditer(raw):
-            parts = [x.strip('"').lower() for x in m.group("ref").split(".")]
-            text = m.group("text").replace("''", "'")
-            if m.group("kind").upper() == "TABLE":
-                tcomments[parts[-1]] = text
+    """Return SQL-created columns and their table/column comments for live tables."""
+    sql_files = _files(root, (".sql",))
+    active_migrations = _active_sql_tables(sql_files)
+    snapshot_path = root / "db" / "schema" / "schema.sql"
+    snapshot_tables: set[str] = set()
+    if snapshot_path.is_file():
+        snap_sql = _strip_sql_comments(snapshot_path.read_text(encoding="utf-8", errors="replace"))
+        snapshot_tables = {
+            m.group("name").replace('"', "").split(".")[-1].lower()
+            for m in _CREATE_TABLE.finditer(snap_sql)
+        }
+    tables, table_comments, column_comments = {}, {}, {}
+    for sql_file in sql_files:
+        is_snapshot = sql_file == snapshot_path
+        raw = sql_file.read_text(encoding="utf-8", errors="replace")
+        relative = str(sql_file.relative_to(root))
+        for match in _COMMENT_ON.finditer(raw):
+            parts = [part.strip('"').lower() for part in match.group("ref").split(".")]
+            text = match.group("text").replace("''", "'")
+            if match.group("kind").upper() == "TABLE":
+                table_comments[parts[-1]] = text
             elif len(parts) >= 2:
-                ccomments[(parts[-2], parts[-1])] = text
+                column_comments[(parts[-2], parts[-1])] = text
         sql = _strip_sql_comments(raw)
-        for m in _CREATE_TABLE.finditer(sql):
-            name = _short(m.group("name"))
-            for c in _split_columns(m.group("body")):
-                cm = re.match(r'^"?(\w+)"?\s+([\w\[\]]+)', c)
-                if cm and cm.group(1).upper() not in _TABLE_CONSTRAINT:
-                    tables.setdefault(name, []).append((cm.group(1).lower(), cm.group(2).lower(), rel))
-        for m in _ALTER_ADD_COLUMN.finditer(sql):
-            tables.setdefault(_short(m.group("t")), []).append((m.group("c").lower(), m.group("ty").lower(), rel))
-    return tables, tcomments, ccomments
+        for match in _CREATE_TABLE.finditer(sql):
+            table = _short(match.group("name"))
+            if not is_snapshot and table not in active_migrations:
+                continue
+            if not is_snapshot and snapshot_tables and table in snapshot_tables:
+                continue
+            for column in _split_columns(match.group("body")):
+                parsed = re.match(r'^"?(\w+)"?\s+([\w\[\]]+)', column)
+                if parsed and parsed.group(1).upper() not in _TABLE_CONSTRAINT:
+                    _add_model_column(tables, table, parsed.group(1).lower(), parsed.group(2).lower(), relative)
+        for match in _ALTER_ADD_COLUMN.finditer(sql):
+            table = _short(match.group("t"))
+            if not is_snapshot and table not in active_migrations:
+                continue
+            if not is_snapshot and snapshot_tables and table in snapshot_tables:
+                continue
+            _add_model_column(
+                tables,
+                table,
+                match.group("c").lower(),
+                match.group("ty").lower(),
+                relative,
+            )
+    return tables, table_comments, column_comments
 
 
 def data_dictionary(root: Path) -> Result:
-    """Every table and every column created in the migrations has a COMMENT ON (the data dictionary is generated from them:
-    scripts/data_dictionary.py). Audit columns that explain themselves (id, row_version, created_at...) are exempt."""
-    tables, tcomments, ccomments = schema_model(root)
+    """Require table and non-audit-column COMMENT ON declarations in SQL migrations."""
+    tables, table_comments, column_comments = schema_model(root)
     if not tables:
         return Result("data_dictionary", NO_EVALUADO, "static", ["no se encontró ningún CREATE TABLE en archivos .sql"], 0)
     bad, checked = [], 0
-    for t, cols in sorted(tables.items()):
+    for table, columns in sorted(tables.items()):
         checked += 1
-        if t not in tcomments:
-            bad.append(f"{t}: sin COMMENT ON TABLE")
-        for c, _ty, rel in cols:
-            if c in _SELF_EXPLANATORY:
+        if table not in table_comments:
+            bad.append(f"{table}: sin COMMENT ON TABLE")
+        for column, _data_type, relative in columns:
+            if column in _SELF_EXPLANATORY:
                 continue
             checked += 1
-            if (t, c) not in ccomments:
-                bad.append(f"{rel}: {t}.{c} sin COMMENT ON COLUMN")
+            if (table, column) not in column_comments:
+                bad.append(f"{relative}: {table}.{column} sin COMMENT ON COLUMN")
     return Result("data_dictionary", NO_CUMPLE if bad else CUMPLE, "static", bad[:200], checked)
 
 
 def pii_classified(root: Path) -> Result:
-    """Every column that holds personal data (by name; see verifiers/personal_data.py, extendable in .agent/personal-data.json) declares in its
-    COMMENT ON COLUMN that it is personal data and how it is classified. A card number in a text column without a token/hash/encrypted name is
-    reported too. NO_EVALUADO when nothing could be examined; a column no rule decides is never reported as clean OR as personal."""
+    """Require personal-data classification in column comments, using names and project patterns only."""
     from verifiers import personal_data as pd
-    tables, _t, ccomments = schema_model(root)
+
+    tables, _table_comments, column_comments = schema_model(root)
     if not tables:
         return Result("pii_classified", NO_EVALUADO, "heuristic", ["no se encontró ningún CREATE TABLE en archivos .sql"], 0)
-    clf = pd.Classifier(pd.load_extensions(root))
+    classifier = pd.Classifier(pd.load_extensions(root))
     bad, found = [], 0
-    for t, cols in sorted(tables.items()):
-        for c, ty, rel in cols:
-            status, cat, sens = clf.classify(t, c)
-            if status != pd.PII or cat == "credential":
+    for table, columns in sorted(tables.items()):
+        for column, data_type, relative in columns:
+            status, category, sensitive = classifier.classify(table, column)
+            if status != pd.PII or category == "credential":
                 continue
             found += 1
-            if not pd.DECLARED_RE.search(ccomments.get((t, c), "")):
-                bad.append(f"{rel}: {t}.{c} ({cat}{', sensible' if sens else ''}) sin clasificación en COMMENT ON COLUMN")
-            if cat == "payment_card" and re.match(r"(?i)(var)?char|text|character", ty) and not re.search(r"(token|hash|cifrad|encrypt|mask|last4|ultimos)", c, re.IGNORECASE):
-                bad.append(f"{rel}: {t}.{c} parece guardar un número de tarjeta legible (usa un token del procesador o cifra la columna)")
+            if not pd.DECLARED_RE.search(column_comments.get((table, column), "")):
+                suffix = ", sensible" if sensitive else ""
+                bad.append(f"{relative}: {table}.{column} ({category}{suffix}) sin clasificación en COMMENT ON COLUMN")
+            if category == "payment_card" and re.match(r"(?i)(var)?char|text|character", data_type) and not re.search(
+                r"(token|hash|cifrad|encrypt|mask|last4|ultimos)", column, re.IGNORECASE
+            ):
+                bad.append(f"{relative}: {table}.{column} parece guardar un número de tarjeta legible (usa un token del procesador o cifra la columna)")
     if found == 0:
-        return Result("pii_classified", CUMPLE, "heuristic", ["ninguna columna con dato personal por nombre (la detección es por nombre: no examina valores)"], len([1 for c in tables.values() for _ in c]))
+        checked = sum(len(columns) for columns in tables.values())
+        return Result(
+            "pii_classified",
+            CUMPLE,
+            "heuristic",
+            ["ninguna columna con dato personal por nombre (la detección es por nombre: no examina valores)"],
+            checked,
+        )
     return Result("pii_classified", NO_CUMPLE if bad else CUMPLE, "heuristic", bad[:200], found)
 
 
-REGISTRY: Dict[str, Callable[..., Result]] = {"data_dictionary": data_dictionary, "pii_classified": pii_classified, "pk_uuid": pk_uuid, "compose_volumes": compose_volumes, "audit_triggers": audit_triggers,
+REGISTRY: Dict[str, Callable[..., Result]] = {"data_dictionary": data_dictionary, "pii_classified": pii_classified,
+                                              "pk_uuid": pk_uuid, "compose_volumes": compose_volumes, "audit_triggers": audit_triggers,
                                               "endpoints_auth": endpoints_auth, "versions_current": versions_current,
                                               "dependencies_current": dependencies_current,
                                               "no_stubs": no_stubs, "tests_isolated": tests_isolated, "no_silent_except": no_silent_except,

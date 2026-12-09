@@ -1,0 +1,32 @@
+{
+  "excluir": [".agent/quality-gate.json"],
+  "reglas": [
+    {
+      "id": "PENDIENTE",
+      "rutas": "\\.(java|py|ts|html)$",
+      "patron": "(//|#|/\\*|<!--)\\s*(TODO|FIXME)\\b",
+      "ayuda": "No se entrega código con pendientes.",
+      "debe_rechazar": { "ruta": "src/x.py", "linea": "# TODO: calcular" }
+    },
+    {
+      "id": "SECRETO-POR-OMISION",
+      "rutas": "\\.(sh|ya?ml|properties)$",
+      "patron": "\\$\\{[A-Z_]*(PASSWORD|SECRET|TOKEN)[A-Z_]*:-?[^}$]{4,}\\}",
+      "ayuda": "Un secreto no lleva valor por omisión.",
+      "debe_rechazar": { "ruta": "run.sh", "linea": "P=${DB_PASSWORD:-admin123}" }
+    },
+    {
+      "id": "DOCKER-PRUNE",
+      "rutas": "(\\.sh|\\.ya?ml|Dockerfile)$",
+      "patron": "^(?!\\s*#).*docker\\s+(system|volume)\\s+prune",
+      "ayuda": "Borra volúmenes e imágenes de respaldo.",
+      "debe_rechazar": { "ruta": "deploy.sh", "linea": "docker system prune -a --volumes -f" }
+    }
+  ],
+  "comandos": {
+    "rapido": [],
+    "completo": [
+      { "nombre": "pruebas (sustituir por el comando real del proyecto)", "cmd": ["false"] }
+    ]
+  }
+}

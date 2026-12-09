@@ -519,6 +519,25 @@ de nombre dice "cero hallazgos" sin que sea cierto).
 
 ---
 
+## 11. Severidad y SLA de remediación (para clasificar hallazgos de una auditoría)
+
+Al reportar hallazgos de una ronda de auditoría, clasificar cada uno con esta escala —
+evita que todo termine marcado "urgente" o, al revés, que algo explotable se archive como
+mejora de bajo esfuerzo:
+
+| Severidad | Criterio de impacto | SLA de remediación | Ejemplo típico |
+|---|---|---|---|
+| **Crítica** | Compromiso total de un control de acceso (BOLA/BFLA en datos sensibles), inyección, fuga masiva de PII, caída del sistema. | Inmediato — bloquea el cierre de la tarea/PR. | BOLA real en un endpoint alcanzable en producción (ver §4). |
+| **Alta** | Fuga parcial de datos, falla de autenticación/sesión, N+1 que satura la BD bajo carga real, falta de validación estructural en un campo oficial. | Antes de desplegar, aunque no bloquee el resto del trabajo en curso. | Falta de índice en una FK con volumen real; 500 crudo expuesto al cliente. |
+| **Media** | Sin feedback de estado en una mutación, complejidad ciclomática alta en una función tocada, catálogo que debería cachear y no cachea. | Dentro del mismo ciclo de trabajo. | Botón sin `[loading]`; catálogo estático sin `@Cacheable`. |
+| **Baja** | Desviación de estilo, comentario faltante en lógica no obvia, cabecera HTTP secundaria. | Backlog — no bloquea nada. | ARIA secundario ausente, typo en mensaje de UI. |
+
+No asignar "Crítica" a algo que no tiene evidencia [Cierto] de explotabilidad real en este
+sistema (§8) — la severidad se degrada un nivel si solo hay evidencia [Probable] o
+[Hipótesis], hasta confirmarla.
+
+---
+
 ## Procedencia
 
 Este catálogo se destiló de incidentes reales (no hipotéticos) encontrados durante

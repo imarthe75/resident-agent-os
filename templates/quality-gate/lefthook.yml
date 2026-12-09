@@ -1,0 +1,5 @@
+# Fragmento para añadir al lefthook.yml del proyecto
+pre-commit:
+  commands:
+    compuerta:
+      run: python3 scripts/quality_gate.py --staged

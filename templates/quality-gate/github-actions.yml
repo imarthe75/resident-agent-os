@@ -1,0 +1,22 @@
+name: Compuerta de calidad
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  quality-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python3 scripts/quality_gate.py --autoprueba
+      - env:
+          BASE_PR: ${{ github.event.pull_request.base.sha }}
+          BASE_PUSH: ${{ github.event.before }}
+        run: |
+          base="${BASE_PR:-$BASE_PUSH}"
+          git cat-file -e "$base^{commit}" 2>/dev/null || base="HEAD~1"
+          python3 scripts/quality_gate.py --base "$base"

@@ -69,14 +69,19 @@ def _person_table_re(extra: List[str]) -> "re.Pattern[str]":
 
 
 def load_extensions(root: Optional[Path]) -> dict:
-    """Patrones y tablas de personas propios del proyecto (`.agent/personal-data.json`); {} si no hay o está mal formado."""
+    """Load project classification extensions; malformed configuration fails explicitly."""
     if root is None:
         return {}
     f = Path(root) / ".agent" / "personal-data.json"
-    try:
-        return json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
-    except (OSError, ValueError):
+    if not f.is_file():
         return {}
+    try:
+        data = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise RuntimeError(f"No se pudo cargar la clasificación de datos personales desde {f}") from exc
+    if not isinstance(data, dict):
+        raise ValueError(f"La configuración de clasificación de datos personales debe ser un objeto JSON: {f}")
+    return data
 
 
 class Classifier:
@@ -85,9 +90,16 @@ class Classifier:
         self.direct = list(DIRECT)
         for p in ext.get("patterns", []):
             try:
-                self.direct.insert(0, (_full(p["words"]), p["category"], bool(p.get("sensitive"))))
-            except (KeyError, re.error):
-                continue
+                words = p["words"]
+                category = p["category"]
+                sensitive = p.get("sensitive", False)
+                if not isinstance(words, str) or not words or not isinstance(category, str) or not category:
+                    raise ValueError("words y category deben ser textos no vacíos")
+                if not isinstance(sensitive, bool):
+                    raise ValueError("sensitive debe ser booleano")
+                self.direct.insert(0, (_full(words), category, sensitive))
+            except (KeyError, TypeError, re.error, ValueError) as exc:
+                raise ValueError(f"Patrón de clasificación de datos personales inválido: {p!r}") from exc
         self.person_table = _person_table_re(ext.get("person_tables", []))
 
     def is_person_table(self, table: Optional[str]) -> bool:

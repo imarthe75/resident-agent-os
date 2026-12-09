@@ -60,6 +60,20 @@ def match_close(masked: str, start: int, open_ch: str = "{", close_ch: str = "}"
     return len(masked) - 1
 
 
+def _mask_paren_braces(masked: str) -> str:
+    """Enmascara `;`, `{` y `}` dentro de paréntesis para no confundir literales de anotación con fronteras de clase o miembro."""
+    out = list(masked)
+    paren = 0
+    for i, ch in enumerate(masked):
+        if ch == "(":
+            paren += 1
+        elif ch == ")" and paren > 0:
+            paren -= 1
+        elif paren > 0 and ch in "{};":
+            out[i] = " "
+    return "".join(out)
+
+
 def member_span(masked: str, pos: int) -> Tuple[int, int]:
     """Desde el fin del miembro anterior hasta la llave (o `;`) que abre el cuerpo del miembro que contiene `pos`: sus anotaciones y firma."""
     start = max(masked.rfind(c, 0, pos) for c in "};{") + 1
@@ -94,12 +108,13 @@ def _line(text: str, pos: int) -> int:
     return text.count("\n", 0, pos) + 1
 
 
-def _class_annotations(code: str, masked: str) -> List[Tuple[int, int, str]]:
+def _class_annotations(code: str, masked: str, top_masked: str | None = None) -> List[Tuple[int, int, str]]:
     """(inicio, fin, anotaciones) de cada clase: el texto entre el miembro anterior y la palabra `class`."""
+    scan = top_masked or masked
     out = []
     for m in re.finditer(r"\bclass\s+\w+", masked):
-        start = max(masked.rfind(c, 0, m.start()) for c in "};") + 1
-        brace = masked.find("{", m.end())
+        start = max(scan.rfind(c, 0, m.start()) for c in "};") + 1
+        brace = scan.find("{", m.end())
         out.append((start, match_close(masked, brace) if brace != -1 else len(masked), code[start:m.start()]))
     return out
 
@@ -111,11 +126,12 @@ def spring_routes(text: str) -> Iterator[Route]:
     if not re.search(r"@(Rest)?Controller\b", text):
         return
     code, masked = clean(text)
-    classes = _class_annotations(code, masked)
+    top_masked = _mask_paren_braces(masked)
+    classes = _class_annotations(code, masked, top_masked)
     for m in _SPRING_MAP.finditer(masked):
-        start, end = member_span(masked, m.start())
+        start, end = member_span(top_masked, m.start())
         member = code[start:end]
-        if re.search(r"\bclass\s+\w+", masked[m.start():end]):
+        if re.search(r"\bclass\s+\w+", top_masked[m.start():end]):
             continue                                      # anotación de la clase (ruta base), no de un método
         args = code[m.end(): match_close(masked, m.end()) + 1] if masked[m.end():m.end() + 1] == "(" else ""
         if m.group(1):
@@ -163,9 +179,11 @@ def express_routes(text: str) -> Iterator[Route]:
     """Rutas Express (`app.post('/x', ...)`, `router.delete(...)`). Autorizado = un middleware con nombre de autenticación entre la ruta y
     el manejador, o un `app.use(<auth>)`/`router.use(<auth>)` anterior en el mismo archivo."""
     code, masked = clean(text)
+    if re.search(r"@(?:Component|Injectable|Directive|Pipe|NgModule)\s*\(|from\s+['\"]@angular/", code):
+        return
     uses = [(u.start(), code[u.end(): match_close(masked, u.end() - 1, "(", ")")])
-            for u in re.finditer(r"\b\w*(?:app|router|Router|api)\.use\s*\(", masked)]
-    for m in re.finditer(r"\b(\w*(?:app|router|Router|api))\.(get|post|put|patch|delete)\s*\(", masked):
+            for u in re.finditer(r"(?<!this\.)\b\w*(?:app|router|Router|api)\.use\s*\(", masked)]
+    for m in re.finditer(r"(?<!this\.)\b(\w*(?:app|router|Router|api))\.(get|post|put|patch|delete)\s*\(", masked):
         close = match_close(masked, m.end() - 1, "(", ")")
         args = code[m.end():close]
         path = first_string(args)

@@ -48,6 +48,8 @@ logger = logging.getLogger(__name__)
 
 SKIP_DIRS = {
     ".git",
+    ".github-runner",
+    "vendor",
     "node_modules",
     "target",
     "build",
@@ -62,6 +64,7 @@ SKIP_DIRS = {
     "coverage",
     ".cache",
     ".pytest_cache",
+    "backups",
     ".agents",
     ".claude",
     ".agent",
@@ -356,11 +359,11 @@ def mask_snippet(line: str) -> str:
 
 
 def _strip_dot_slash(rel_path: str) -> str:
-    """Quita prefijos `./` y `/` iniciales sin mutilar directorios con punto (`.agent/`, `.agents/`, `.claude/`)."""
-    norm = rel_path.replace("\\", "/")
-    while norm.startswith("./"):
-        norm = norm[2:]
-    return norm.lstrip("/")
+    """Remove path prefixes without stripping leading dots from hidden directories."""
+    normalized = rel_path.replace("\\", "/")
+    while normalized.startswith("./"):
+        normalized = normalized[2:]
+    return normalized.lstrip("/")
 
 
 def infer_module(rel_path: Optional[str]) -> str:
@@ -399,16 +402,16 @@ def _walk_source_files(root: Path) -> List[Path]:
     kit_top = vchecks.kit_skip_top_dirs(root)
     self_repo = vchecks.is_framework_self_repo(root)
     for dirpath, dirnames, filenames in os.walk(root):
-        cur = Path(dirpath)
-        if cur == root and kit_top:
+        current = Path(dirpath)
+        if current == root and kit_top:
             dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and d not in kit_top)
         else:
             dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
         for fn in sorted(filenames):
-            p = cur / fn
-            if not self_repo and vchecks.is_kit_excluded_rel(root, p.relative_to(root).as_posix()):
+            path = current / fn
+            if not self_repo and vchecks.is_kit_excluded_rel(root, path.relative_to(root).as_posix()):
                 continue
-            out.append(p)
+            out.append(path)
     return out
 
 
@@ -905,6 +908,12 @@ def evaluate_documentation_and_manuals(root: Path) -> Tuple[Dict[str, Any], List
     return doc_report, findings
 
 
+def has_required_kit_rules(root: Path) -> bool:
+    """Return whether the installed kit includes every v1.0.14 language rule set."""
+    languages = ("java", "angular", "typescript", "python")
+    return all((root / "rules" / language / "rules.md").is_file() for language in languages)
+
+
 def evaluate_org_standards(
     root: Path,
     verifier_map: Dict[str, Any],
@@ -1122,19 +1131,17 @@ def evaluate_org_standards(
         }
     )
 
-    # 6. Integridad del kit y reglas obligatorias (AGENTS.md + rules/centinela/rules.md)
+    # 6. Integridad del kit: instrucciones del agente y reglas por stack de v1.0.14.
     has_agents_md = (root / "AGENTS.md").is_file() or (root / ".agents" / "AGENTS.md").is_file()
-    has_centinela_rules = (root / "rules" / "centinela" / "rules.md").is_file() or (
-        root / "kit" / "add" / "rules" / "centinela" / "rules.md"
-    ).is_file()
-    kit_ok = has_agents_md and has_centinela_rules
+    has_language_rules = has_required_kit_rules(root)
+    kit_ok = has_agents_md and has_language_rules
     controls.append(
         {
             "framework": "Metodología y Estándares ORG",
             "control_id": "ORG-KIT-RULES",
-            "name": "Reglas obligatorias del Kit (`AGENTS.md` + `rules/centinela/rules.md`)",
+            "name": "Instrucciones y reglas por stack del Kit resident-agent-os",
             "status": "CUMPLE" if kit_ok else "NO_CUMPLE",
-            "evidence": f"AGENTS.md={has_agents_md}; rules/centinela/rules.md={has_centinela_rules}",
+            "evidence": f"AGENTS.md={has_agents_md}; reglas por stack v1.0.14={has_language_rules}",
         }
     )
     if not kit_ok:
@@ -1146,9 +1153,9 @@ def evaluate_org_standards(
                 severity="MEDIA",
                 file_path="AGENTS.md",
                 line=None,
-                snippet=f"AGENTS.md={has_agents_md}, rules/centinela/rules.md={has_centinela_rules}",
+                snippet=f"AGENTS.md={has_agents_md}, reglas por stack v1.0.14={has_language_rules}",
                 title="Instalación incompleta del Kit ORG en el repositorio",
-                remediation="Reinstala o sincroniza el Kit ORG vigente asegurando `AGENTS.md` y `rules/centinela/rules.md`.",
+                remediation="Sincroniza `AGENTS.md` y las reglas por stack (`rules/java`, `rules/angular`, `rules/typescript`, `rules/python`).",
                 source="org-kit",
             )
         )
