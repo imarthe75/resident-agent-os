@@ -2,6 +2,10 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.30 (2026-12-09)
+- La remediación de `session_policy` en la micro-auditoría y la plantilla `templates/session-policy/` remitían a la «sección 1» de
+  `rules/common/security.md`; una capa de organización puede numerar distinto. Ahora nombran la sección por su título («Autenticación y sesión»).
+
 ## 1.0.29 (2026-12-09)
 - **Autenticación y sesión para sistemas expuestos a Internet** (OWASP ASVS 5.0, NIST SP 800-63B-4, WCAG 2.2):
   - `rules/common/security.md`, sección 1, reescrita en 18 reglas: inicio de sesión, contraseñas (longitud sin composición ni caducidad,

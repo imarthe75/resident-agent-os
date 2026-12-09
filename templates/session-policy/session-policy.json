@@ -1,5 +1,5 @@
 {
-  "_doc": "Política de autenticación y sesión del proyecto. Cópiala a .agent/session-policy.json y ajústala. El verificador session_policy comprueba «sesion» y «almacenamiento_tokens_navegador»; el resto lo aplica el proveedor de identidad y se revisa en su configuración y en QA. Puede ser más estricta que su nivel, nunca más laxa (ver rules/common/security.md, sección 1).",
+  "_doc": "Política de autenticación y sesión del proyecto. Cópiala a .agent/session-policy.json y ajústala. El verificador session_policy comprueba «sesion» y «almacenamiento_tokens_navegador»; el resto lo aplica el proveedor de identidad y se revisa en su configuración y en QA. Puede ser más estricta que su nivel, nunca más laxa (ver «Autenticación y sesión» en rules/common/security.md).",
   "nivel": "AAL2",
   "asvs": "L2",
   "sesion": {

@@ -286,7 +286,7 @@ VERIFIER_META: Dict[str, Dict[str, str]] = {
         "standard": "OWASP ASVS 5.0 V7 / NIST SP 800-63B-4 / ISO 27001 A.8.5",
         "severity": "ALTA",
         "title": "Sesión, cookies o tokens fuera de la política de autenticación",
-        "remediation": "Ajusta duración, inactividad y atributos de cookie a `.agent/session-policy.json` y saca los tokens de `localStorage` (ver `rules/common/security.md`, sección 1).",
+        "remediation": "Ajusta duración, inactividad y atributos de cookie a `.agent/session-policy.json` y saca los tokens de `localStorage` (ver «Autenticación y sesión» en `rules/common/security.md`).",
     },
     "versions_current": {
         "pillar": "dependencias",
