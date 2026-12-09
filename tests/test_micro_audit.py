@@ -155,7 +155,7 @@ def test_micro_audit_runs_every_methodology_check_without_any_organization(tmp_p
     assert rep["summary"]["by_pillar"]["metodologia"] >= 2
 
     ctl = _controls(rep)
-    assert {"ROS-MET-ETAPA1", "ROS-MET-ETAPA3-QA", "ROS-MET-WCAG", "ROS-SQL-AUDIT", "ROS-AUTHZ", "ROS-KIT-RULES", "ROS-MET-CIERRE"} <= set(ctl)
+    assert {"ROS-MET-ETAPA1", "ROS-MET-ETAPA3-QA", "ROS-MET-WCAG", "ROS-SQL-AUDIT", "ROS-AUTHZ", "ROS-SESSION", "ROS-KIT-RULES", "ROS-MET-CIERRE"} <= set(ctl)
     assert ctl["ROS-MET-ETAPA1"]["status"] == "NO_CUMPLE"
     assert ctl["ROS-MET-WCAG"]["status"] == "NO_EVALUADO"   # sin plantillas de interfaz: no se declara cumplido
     assert "docs/90-acta-cierre-etapa.md" in ctl["ROS-MET-CIERRE"]["evidence"]
@@ -243,3 +243,12 @@ def test_profile_template_is_a_valid_profile(tmp_path: Path):
     rep = run_micro_audit(tmp_path, with_network=False, with_tools=False)
     assert rep["organization_profile"]["detected"] is True
     assert "MIORG-MET-ETAPA1" in {c["control_id"] for c in rep["standards_matrix"]}
+
+
+def test_session_control_reports_a_token_in_local_storage(tmp_path: Path):
+    """El control de sesión sale del verificador session_policy: un token en localStorage es NO_CUMPLE y deja hallazgo."""
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "auth.service.ts").write_text("localStorage.setItem('access_token', t);\n", encoding="utf-8")
+    rep = run_micro_audit(tmp_path, with_network=False, with_tools=False)
+    assert _controls(rep)["ROS-SESSION"]["status"] == "NO_CUMPLE"
+    assert any(f["rule"] == "VERIFIER-SESSION_POLICY" and f["file"] == "src/auth.service.ts" and f["line"] == 1 for f in rep["findings"])

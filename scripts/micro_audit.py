@@ -281,6 +281,13 @@ VERIFIER_META: Dict[str, Dict[str, str]] = {
         "title": "Endpoint mutante sin autorización explícita ni justificación en `.agent/public-routes.txt`",
         "remediation": "Añade control de acceso (`@PreAuthorize`, `Depends(get_current_user)`, guard) o documenta la ruta pública en `.agent/public-routes.txt`.",
     },
+    "session_policy": {
+        "pillar": "seguridad",
+        "standard": "OWASP ASVS 5.0 V7 / NIST SP 800-63B-4 / ISO 27001 A.8.5",
+        "severity": "ALTA",
+        "title": "Sesión, cookies o tokens fuera de la política de autenticación",
+        "remediation": "Ajusta duración, inactividad y atributos de cookie a `.agent/session-policy.json` y saca los tokens de `localStorage` (ver `rules/common/security.md`, sección 1).",
+    },
     "versions_current": {
         "pillar": "dependencias",
         "standard": "ISO 27001 A.8.8 / Política de Versiones Vigentes",
@@ -1111,6 +1118,13 @@ def evaluate_methodology_standards(
     controls.append(control(
         "AUTHZ", "Autorización de endpoints (autenticación declarada y control de función además de objeto)",
         "NO_CUMPLE" if "NO_CUMPLE" in statuses else ("CUMPLE" if "CUMPLE" in statuses else "NO_EVALUADO"), evidence))
+
+    # 5b. Sesión y autenticación: tiempos, cookies y tokens en el navegador contra .agent/session-policy.json
+    ses = verifier_map.get("session_policy", {})
+    ses_st = ses.get("status", "NO_EVALUADO")
+    controls.append(control(
+        "SESSION", "Sesión y autenticación (duración, inactividad, cookies y tokens en el navegador; MFA y contraseñas en el IdP)",
+        ses_st, f"session_policy={ses_st}; revisados={ses.get('checked', 0)}; el MFA, las contraseñas y el bloqueo se revisan en el IdP"))
 
     # 6. Instalación de reglas: instrucciones del agente y reglas por stack
     has_agents_md = (root / "AGENTS.md").is_file() or (root / ".agents" / "AGENTS.md").is_file()

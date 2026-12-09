@@ -14,6 +14,15 @@ description: Seguridad del backend Spring Boot con un proveedor OIDC (Authentik,
 - Sin filtros JWT propios ni secretos de firma en la aplicación. Sesión `STATELESS`; CSRF deshabilitado solo porque la API no usa cookies de sesión.
 - Validar `iss`, `exp` y `aud` (audience = el client id de la aplicación) con un `OAuth2TokenValidator`.
 - Los roles/permisos salen de los claims (grupos o roles del proveedor) con un `JwtAuthenticationConverter`; no de un parámetro del cliente.
+- Algoritmo de firma fijado (nunca `none`) y `nbf` validado además de `iss`, `exp` y `aud`.
+- **Reautenticación:** las operaciones que lista `.agent/session-policy.json` (cambiar correo, contraseña o MFA, descargar datos
+  personales) exigen que el claim `auth_time` del token sea reciente (p. ej. 5 minutos); si no, 401 con
+  `WWW-Authenticate: Bearer error="insufficient_user_authentication", max_age=300` (RFC 9470) para que el frontend pida autenticarse otra vez.
+- **Portal público con BFF:** si el backend guarda la sesión (no `STATELESS`), aplica los tiempos de la política
+  (`server.servlet.session.timeout` ≤ inactividad máxima), cookie `Secure` `HttpOnly` `SameSite`, `changeSessionId()` al iniciar sesión
+  (fijación de sesión) y CSRF activo. Al cerrar sesión invalida la sesión local, revoca el refresh token en el IdP y lo cierra allí. El
+  verificador `session_policy` revisa la duración y las cookies.
+- **Bitácora de seguridad:** inicio y cierre de sesión, fallos de autenticación, 401/403 por usuario y reautenticaciones, sin tokens.
 
 ## 2. Autorización
 - `@EnableMethodSecurity` y `@PreAuthorize` en **cada** endpoint (detalle en `backend-base-spring`). La `SecurityFilterChain` termina en
@@ -64,6 +73,7 @@ description: Seguridad del backend Spring Boot con un proveedor OIDC (Authentik,
 
 ## Checklist
 - [ ] Resource Server con `issuer-uri`/`jwk-set-uri` por variable; audience validada.
+- [ ] Operaciones sensibles con `auth_time` reciente; con sesión en el servidor, tiempos y cookies según `.agent/session-policy.json` (`session_policy` en CUMPLE).
 - [ ] `@PreAuthorize` en cada endpoint; públicos declarados con motivo.
 - [ ] Sin secretos ni `client-secret` en propiedades; CORS sin `*`; Actuator/Swagger cerrados en producción.
 - [ ] Auditoría de negocio asíncrona y sin datos sensibles.

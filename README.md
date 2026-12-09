@@ -50,9 +50,10 @@ resident-agent-os/
 │                               # respaldo de imágenes, distribución, flota, hooks (scripts/hooks/)
 ├── skills/                     # 54 skills en formato Agent Skills (índice en skills/README.md)
 ├── sql/                        # Esquema de memoria (agent_memory.sql) e instalador de auditoría (auditoria_estandar_completo.sql)
-├── templates/                  # Hooks de git, CI, MCP, Gemini CLI, compuerta de calidad, perfil de micro-auditoría, sandbox, Renovate
+├── templates/                  # Hooks de git, CI, MCP, Gemini CLI, compuerta de calidad, perfil de micro-auditoría,
+│                               # política de sesión, sandbox, Renovate
 ├── tests/                      # Pruebas de Python y de Node
-├── verifiers/                  # 16 verificadores mecánicos (CUMPLE / NO_CUMPLE / NO_EVALUADO)
+├── verifiers/                  # 17 verificadores mecánicos (CUMPLE / NO_CUMPLE / NO_EVALUADO)
 └── docker-compose.yml          # Hub local: PostgreSQL 19 + pgvector, Valkey 9 y resident-ui (puertos solo en 127.0.0.1)
 ```
 
@@ -246,7 +247,7 @@ Al terminar cada sesión:
 | Motor de heurísticas que no traga errores | valida operadores al cargar; las reglas guarda fallan cerradas | `agent/heuristic_engine.py` |
 | Contrato de spec real | id exacto + estado propio `APROBADO`; requisitos en EARS y convergencia contra la salida real de las pruebas | `agent/specs.py`, `commands/opsx-*.md`, `changes/TEMPLATE-spec.md` |
 | Decisiones tipadas | preguntas cerradas + probabilidad; el código decide con umbrales | `agent/decisions.py`, `.agent/decisions.json` |
-| Verificadores de restricciones | `CUMPLE / NO_CUMPLE / NO_EVALUADO`: PK uuid, auditoría, autorización de endpoints, control de función además del de objeto (BFLA, `endpoints_function_authz` con `.agent/authz.json`) y webhooks fail-closed (FastAPI, Spring, NestJS, Express; rutas públicas declaradas en `.agent/public-routes.txt`), errores silenciados (Python, Java, Kotlin, TypeScript, JavaScript), versiones vigentes de plataformas (npm, Maven, Gradle, imágenes) y de cada dependencia directa, stubs, pruebas aisladas, volúmenes en `./data`, trazabilidad requisito ↔ prueba, observabilidad mínima (`observability_min`) y de producción (`observability_production`) | `verifiers/` |
+| Verificadores de restricciones | `CUMPLE / NO_CUMPLE / NO_EVALUADO`: PK uuid, auditoría, autorización de endpoints, control de función además del de objeto (BFLA, `endpoints_function_authz` con `.agent/authz.json`) y webhooks fail-closed (FastAPI, Spring, NestJS, Express; rutas públicas declaradas en `.agent/public-routes.txt`), errores silenciados (Python, Java, Kotlin, TypeScript, JavaScript), versiones vigentes de plataformas (npm, Maven, Gradle, imágenes) y de cada dependencia directa, stubs, pruebas aisladas, volúmenes en `./data`, trazabilidad requisito ↔ prueba, observabilidad mínima (`observability_min`) y de producción (`observability_production`), y sesión (`session_policy`: duración, inactividad, cookies y tokens en el navegador contra `.agent/session-policy.json`, por omisión NIST AAL2) | `verifiers/` |
 | Telemetría real y umbrales | logs JSON con redacción de secretos, stream `.agent/telemetry/events.jsonl` compartido entre `ResidentAgentLoop` y hooks, 4 señales (p95, error, costo, abstención) y alerta para cron/CI (`check_thresholds.py`) | `agent/telemetry.py`, `.agent/thresholds.json`, `scripts/check_thresholds.py` |
 | Panel Resident UI conectado | Next.js + SSE (`/api/health`, `/api/health/ready`, `/api/state`, `/api/memory?project=`, `/api/specs`, `/api/files`, `/api/fleet`, `/api/events`) leyendo datos reales de `.agent/`, Valkey y PostgreSQL sin datos simulados | `resident-ui/` |
 | Micro-auditoría local | qué módulo, archivo y línea incumple seguridad, desarrollo/BD, WCAG, documentación y manuales, CMMI v3.0, ISO 27001 y la metodología de entrega (requerimientos de 6 campos, QA, accesibilidad, auditoría SQL, autorización, reglas instaladas, cierre de etapa). Todas las comprobaciones corren siempre; `.agent/micro-audit-profile.json` (ejemplo en `templates/micro-audit/`) pone los nombres de la organización y endurece políticas (`@PreAuthorize` obligatorio, WCAG obligatoria) | `scripts/micro_audit.py`, vista `/audit` de `resident-ui` |

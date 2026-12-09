@@ -1,0 +1,33 @@
+{
+  "_doc": "Política de autenticación y sesión del proyecto. Cópiala a .agent/session-policy.json y ajústala. El verificador session_policy comprueba «sesion» y «almacenamiento_tokens_navegador»; el resto lo aplica el proveedor de identidad y se revisa en su configuración y en QA. Puede ser más estricta que su nivel, nunca más laxa (ver rules/common/security.md, sección 1).",
+  "nivel": "AAL2",
+  "asvs": "L2",
+  "sesion": {
+    "duracion_absoluta_max_horas": 12,
+    "inactividad_max_minutos": 30,
+    "aviso_antes_de_cerrar_minutos": 2
+  },
+  "almacenamiento_tokens_navegador": "solo_sesion",
+  "mfa": {
+    "personal_interno": "obligatorio",
+    "cuentas_privilegiadas": "obligatorio",
+    "usuarios_externos": "segun_riesgo",
+    "metodos": ["webauthn", "totp"],
+    "sms": "solo_respaldo",
+    "disparadores_de_riesgo": ["dispositivo_nuevo", "ubicacion_nueva", "cambio_de_correo", "cambio_de_contrasena", "cambio_de_mfa", "operacion_sensible"]
+  },
+  "reautenticacion": ["cambio_de_correo", "cambio_de_contrasena", "cambio_de_mfa", "descarga_de_datos_personales"],
+  "contrasena": {
+    "minimo_un_factor": 15,
+    "minimo_con_mfa": 8,
+    "maximo_permitido_al_menos": 64,
+    "reglas_de_composicion": false,
+    "caducidad_periodica": false,
+    "lista_de_filtradas": true
+  },
+  "intentos": {
+    "por_cuenta_antes_de_espera": 5,
+    "espera": "progresiva",
+    "captcha": "ultimo_recurso_accesible"
+  }
+}

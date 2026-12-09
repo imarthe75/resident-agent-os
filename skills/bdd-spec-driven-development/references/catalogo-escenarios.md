@@ -28,8 +28,27 @@ Saltar una exige escribir por qué (por ejemplo, «no aplica: pantalla de solo c
 | EST | Estado | Corregir tras un error, reenviar, regresar, doble envío |
 | REG | Regresión | Lo que el requerimiento dice que no debe romperse |
 | ACC | Accesibilidad básica | Nombre accesible del control principal; envío del formulario con teclado |
+| SES | Sesión y autenticación | Si la funcionalidad toca el inicio o el cierre de sesión, la cuenta o una operación sensible: los escenarios de la tabla de abajo |
 
 Un comportamiento observable es **un** escenario: si un caso es a la vez VAC y RN, se deja uno y se anotan ambas claves.
+
+### Escenarios de sesión y autenticación (clave SES)
+Los tiempos salen de `.agent/session-policy.json`; con el reloj fijado o tiempos cortos del ambiente de pruebas, nunca esperando de verdad.
+
+| Escenario | Resultado esperado | Capa |
+|---|---|---|
+| Inactividad hasta el aviso | Aparece el aviso con tiempo restante, se anuncia al lector de pantalla y «Seguir conectado» conserva lo capturado | E2E |
+| Inactividad hasta el límite | La sesión se cierra y la siguiente petición con la sesión anterior responde 401 | E2E + API |
+| Duración absoluta | Al pasar el máximo se pide iniciar sesión aunque haya actividad | API |
+| Cerrar sesión | La cookie o el token anteriores responden 401 en la API, también desde otra pestaña | E2E + API |
+| Fijación de sesión | El identificador de sesión cambia después de iniciar sesión | API |
+| Cookies | La cookie de sesión lleva `Secure`, `HttpOnly` y `SameSite` | API |
+| Token en el navegador | Ningún token en `localStorage` (ni en `sessionStorage` si la política lo prohíbe) | E2E |
+| Reautenticación | Cambiar correo, contraseña o MFA pide autenticarse de nuevo | E2E |
+| MFA según riesgo | Un dispositivo nuevo o una operación sensible piden el segundo factor; el personal interno siempre | E2E |
+| Intentos fallidos | Tras el límite de la política hay espera progresiva; el mensaje no revela si la cuenta existe | API |
+| Recuperación | El enlace sirve una sola vez y vence; al usarlo se cierran las demás sesiones | E2E |
+| Gestor de contraseñas | Se puede pegar en el campo de contraseña y los campos tienen `autocomplete` | E2E |
 
 ## 3. Capa de prueba y política de dobles
 | Capa | Cuándo | Dónde corre |

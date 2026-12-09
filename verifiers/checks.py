@@ -1136,6 +1136,38 @@ def pii_classified(root: Path) -> Result:
     return Result("pii_classified", NO_CUMPLE if bad else CUMPLE, "heuristic", bad[:200], found)
 
 
+# ----------------------------------------------------------------------------- session_policy
+def session_policy(root: Path) -> Result:
+    """HEURISTIC: session lifetime, idle timeout, cookie flags and tokens in browser storage against `.agent/session-policy.json`
+    (NIST SP 800-63B-4 AAL2 maxima when the file is missing). Details and limits in verifiers/session_policy.py."""
+    from verifiers import session_policy as sp
+    pol, problems = sp.load_policy(root)
+    if pol is None:
+        return Result("session_policy", NO_EVALUADO, "heuristic", problems, 0)
+    checked, bad = 0, list(problems)
+    for f in _files(root, (".properties", ".yml", ".yaml")):
+        rel = str(f.relative_to(root))
+        if f.name.startswith(("application", "bootstrap")) and not _is_test(rel):
+            n, b = sp.check_spring(rel, f, pol)
+            checked, bad = checked + n, bad + b
+    for f in _files(root, (".py",)):
+        rel = str(f.relative_to(root))
+        if _is_test(rel):
+            continue
+        n, b = sp.check_python(rel, f.read_text(encoding="utf-8", errors="replace"), pol)
+        checked, bad = checked + n, bad + b
+    for f in _files(root, (".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx")):
+        rel = str(f.relative_to(root))
+        if _is_test(rel) or f.name.endswith((".min.js", ".d.ts")):
+            continue
+        n, b = sp.check_js(rel, f.read_text(encoding="utf-8", errors="replace"), pol)
+        checked, bad = checked + n, bad + b
+    if checked == 0:
+        return Result("session_policy", NO_CUMPLE if problems else NO_EVALUADO, "heuristic",
+                      problems + [f"no se encontró configuración de sesión, cookies ni tokens en el navegador que revisar (política: {pol.source})"], 0)
+    return Result("session_policy", NO_CUMPLE if bad else CUMPLE, "heuristic", bad[:200] + ([] if bad else [f"política: {pol.source}"]), checked)
+
+
 REGISTRY: Dict[str, Callable[..., Result]] = {"data_dictionary": data_dictionary, "pii_classified": pii_classified,
                                               "pk_uuid": pk_uuid, "compose_volumes": compose_volumes, "audit_triggers": audit_triggers,
                                               "endpoints_auth": endpoints_auth,
@@ -1145,4 +1177,5 @@ REGISTRY: Dict[str, Callable[..., Result]] = {"data_dictionary": data_dictionary
                                               "webhooks_fail_closed": webhooks_fail_closed,
                                               "spec_traceability": spec_traceability,
                                               "observability_min": observability_min,
-                                              "observability_production": observability_production}
+                                              "observability_production": observability_production,
+                                              "session_policy": session_policy}

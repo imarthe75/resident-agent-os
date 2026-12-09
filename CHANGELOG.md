@@ -2,6 +2,23 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.29 (2026-12-09)
+- **Autenticación y sesión para sistemas expuestos a Internet** (OWASP ASVS 5.0, NIST SP 800-63B-4, WCAG 2.2):
+  - `rules/common/security.md`, sección 1, reescrita en 18 reglas: inicio de sesión, contraseñas (longitud sin composición ni caducidad,
+    lista de filtradas, pegar permitido), límite de intentos, respuestas que no revelan cuentas, recuperación, MFA (obligatorio para
+    personal y privilegios, según riesgo para usuarios externos, SMS solo de respaldo), reautenticación, tiempos por nivel AAL, aviso
+    accesible antes del cierre, fijación de sesión, cierre que invalida en el servidor y el IdP, cookies, tokens (BFF, rotación del
+    refresh token), validación del JWT y bitácora. Referencias de la sección: ASVS 5.0 (antes 4.0).
+  - Política por proyecto `.agent/session-policy.json` (plantilla en `templates/session-policy/`): nivel AAL, tiempos, almacenamiento de
+    tokens, MFA, reautenticación, contraseñas e intentos. Puede ser más estricta que su nivel, nunca más laxa.
+  - Verificador nuevo `session_policy` (17 en total): duración e inactividad de la sesión (Spring Boot, Django, Starlette/FastAPI,
+    Express), atributos de cookie y tokens en `localStorage`/`sessionStorage`/`OAuthStorage`. Sin política usa los máximos de AAL2;
+    sin nada que revisar, NO_EVALUADO. 18 pruebas.
+  - Micro-auditoría: control `SESSION` a partir del verificador.
+  - Escenarios de QA de sesión (clave `SES`) en el catálogo de `bdd-spec-driven-development`; `frontend-auth-oidc` (aviso de inactividad
+    accesible, BFF, reautenticación con `prompt=login`/`max_age`) y `backend-seguridad` (`auth_time`, RFC 9470, sesión de servidor y
+    bitácora de seguridad).
+
 ## 1.0.28 (2026-12-09)
 - `README.md`, «Gobernanza de base de datos»: describía y enlazaba el script retirado `sql/auditoria.sql` con nombres de trigger que ya no
   existen. Ahora describe el instalador vigente (`sql/auditoria_estandar_completo.sql`) y remite a `sql/AUDITORIA_LEEME.md`. Ningún enlace

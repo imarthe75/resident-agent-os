@@ -26,17 +26,54 @@ Autenticar no basta: una ruta que modifica datos y comprueba que el registro es 
 
 El verificador `webhooks_fail_closed` revisa las rutas `webhook` de FastAPI, Spring, NestJS y Express. `endpoints_auth` exige autenticación o autorización declarada en cada ruta que modifica datos (FastAPI, Spring, NestJS, Express); una ruta pública a propósito (inicio de sesión, registro, una devolución de llamada firmada) va en `.agent/public-routes.txt` con su motivo.
 
-## 📌 Reglas por capa (OWASP Top 10 / API Top 10 / ASVS 4.0)
+## 📌 Reglas por capa (OWASP Top 10 / API Top 10 / ASVS 5.0)
 
 ## Por capa · 1. Autenticación y sesión
-1. Autenticación delegada a el proveedor de identidad (OIDC): Authorization Code + PKCE en el frontend, Resource Server en el backend. Nada de formularios
-   propios de usuario/contraseña contra la API ni implicit flow (skills `frontend-auth-oidc`, `backend-seguridad`).
-2. `requireHttps` y validación estricta del discovery en `true` fuera de local.
-3. Tokens solo en `Authorization: Bearer`; nunca en la URL, en logs ni en `localStorage` sin
-   justificación.
-4. Cookies `Secure` + `HttpOnly` + `SameSite`; fijación de sesión activa.
-5. Endpoints de login con límite de intentos; política de contraseñas validada en el servidor
-  ; secretos y firmas comparados en tiempo constante.
+Referencias: OWASP ASVS 5.0 (V6 Autenticación, V7 Sesión, V9 Tokens, V10 OAuth/OIDC), NIST SP 800-63B-4 y WCAG 2.2. El nivel y los
+tiempos del proyecto están en `.agent/session-policy.json` (plantilla en `templates/session-policy/`); un sistema expuesto a Internet con
+datos personales usa **ASVS nivel 2 y AAL2**. La política puede ser más estricta que su nivel, nunca más laxa.
+
+**Inicio de sesión**
+1. Autenticación delegada al proveedor de identidad (OIDC): Authorization Code + PKCE en el frontend, Resource Server en el backend. Nada
+   de formularios propios de usuario/contraseña contra la API ni implicit flow (skills `frontend-auth-oidc`, `backend-seguridad`).
+2. `requireHttps` y validación estricta del discovery en `true` fuera de local; `state`, `nonce` y `redirect_uri` exacta.
+3. Contraseñas (las aplica el IdP): mínimo 15 caracteres si son el único factor y 8 con MFA, hasta 64 o más; sin reglas de composición ni
+   caducidad periódica; se rechazan las que aparecen en listas de contraseñas filtradas; se permite pegar y el gestor de contraseñas
+   (`autocomplete="current-password"`/`"new-password"`; WCAG 3.3.8: ninguna prueba cognitiva para entrar).
+4. Límite de intentos por cuenta y por IP con espera progresiva; CAPTCHA solo como último recurso y accesible.
+5. Respuestas uniformes en inicio de sesión, registro y recuperación: no revelan si la cuenta existe.
+6. Recuperación con enlace de un solo uso y vida corta; al recuperar o cambiar la contraseña se cierran las demás sesiones.
+
+**MFA**
+7. Personal interno y cuentas con privilegios: MFA obligatorio, de preferencia resistente a phishing (passkeys/WebAuthn) o TOTP. A partir
+   de AAL2 se ofrece al menos una opción resistente a phishing.
+8. Usuarios externos: MFA según el riesgo (dispositivo o ubicación nuevos, cambio de correo, teléfono o contraseña, operación sensible) o
+   el que fije la política. SMS solo como respaldo.
+9. Reautenticación (*step-up*) antes de operaciones sensibles que lista la política: cambiar correo, contraseña o MFA, descargar
+   documentos con datos personales y, si los hay, pagos.
+10. Aviso al usuario de un inicio de sesión nuevo y de cada cambio de su cuenta.
+
+**Sesión**
+11. Tiempos máximos por nivel: AAL2 = 24 h de sesión y 60 min de inactividad; AAL3 = 12 h y 15 min. Los aplica el servidor, no solo el
+    frontend.
+12. Antes de cerrar por inactividad, un aviso accesible permite extender la sesión sin perder lo capturado (WCAG 2.2.1).
+13. Identificador de sesión nuevo después de iniciar sesión (fijación de sesión) y al elevar privilegios.
+14. Cerrar sesión invalida la sesión y los tokens en el servidor y en el IdP (*RP-initiated logout*; *back-channel logout* si el IdP lo
+    ofrece): el token anterior responde 401.
+15. Cookies `Secure`, `HttpOnly` y `SameSite=Lax|Strict`; con prefijo `__Host-` si no se comparten entre subdominios.
+16. Tokens: access token de vida corta, refresh token con rotación y revocación (RFC 9700). En el navegador nunca en `localStorage`; para
+    un portal público con datos personales se prefiere un BFF (*backend for frontend*) que guarda los tokens en el servidor y entrega al
+    navegador solo una cookie de sesión. Nunca en la URL ni en los logs.
+17. El JWT se valida completo: firma con algoritmo fijado (nunca `none`), `iss`, `aud`, `exp` y `nbf`.
+
+**Bitácora**
+18. Se registran inicio y cierre de sesión, fallos, bloqueos, cambios de MFA y de contraseña y reautenticaciones, sin contraseñas, tokens
+    ni códigos.
+
+El verificador `session_policy` revisa lo que está en el código y la configuración: duración e inactividad de la sesión (Spring Boot,
+Django, Starlette/FastAPI, Express), atributos de las cookies y tokens guardados en el navegador. El MFA, las contraseñas y el bloqueo
+viven en el IdP y se revisan en su configuración; el aviso antes del cierre y la invalidación al salir son pruebas de QA y dinámicas
+(escenarios en `skills/bdd-spec-driven-development/references/catalogo-escenarios.md`).
 
 ## Por capa · 2. Autorización
 1. **Cada método de controlador** lleva su permiso (`@PreAuthorize("hasAuthority('…')")` o a nivel de clase); un permiso comentado es un
