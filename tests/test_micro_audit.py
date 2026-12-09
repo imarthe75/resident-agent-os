@@ -115,60 +115,90 @@ def test_mask_snippet_redacts_secrets():
     assert "REDACTED" in masked
 
 
-def test_micro_audit_checks_documentation_manuals_and_org_when_installed(tmp_path: Path):
-    # Simula un proyecto con Kit ORG instalado
-    (tmp_path / ".agents" / "skills" / "estandares-desarrollo-org").mkdir(parents=True)
-    (tmp_path / "rules" / "centinela").mkdir(parents=True)
-    (tmp_path / "rules" / "centinela" / "rules.md").write_text("# Reglas Centinela\n", encoding="utf-8")
+def _methodology_project(tmp_path: Path) -> None:
+    """Proyecto con reglas del agente, manual con enlace roto, controlador Spring sin @PreAuthorize, spec incompleta y SQL sin COMMENT ON."""
     (tmp_path / "AGENTS.md").write_text("# Agentes\n", encoding="utf-8")
     (tmp_path / "README.md").write_text("# Proyecto Demo\n\nDescripción extensa de instalación y operación del sistema.\n", encoding="utf-8")
-
-    # Manual con enlace roto y marcador borrador
     docs = tmp_path / "docs"
     docs.mkdir()
-    (docs / "manual-usuario.md").write_text(
-        "# Manual de Usuario\n\nVer [guía perdida](./no-existe.md).\nSección TBD.\n",
-        encoding="utf-8",
-    )
-
-    # Controlador Spring sin @PreAuthorize ni @Operation
+    (docs / "manual-usuario.md").write_text("# Manual de Usuario\n\nVer [guía perdida](./no-existe.md).\nSección TBD.\n", encoding="utf-8")
+    (docs / "90-acta-cierre-etapa.md").write_text("# Acta de cierre de etapa\n", encoding="utf-8")
+    (docs / "ENT-07-acta.md").write_text("# Acta\n", encoding="utf-8")
     java_dir = tmp_path / "src" / "main" / "java"
     java_dir.mkdir(parents=True)
     (java_dir / "OrderController.java").write_text(
-        "@RestController\npublic class OrderController { public String ok() { return \"ok\"; } }\n",
-        encoding="utf-8",
-    )
-
-    # Especificación incompleta respecto a los 6 campos de la Metodología ORG + criterio subjetivo
+        "@RestController\npublic class OrderController { public String ok() { return \"ok\"; } }\n", encoding="utf-8")
     spec_dir = tmp_path / "docs" / "specs" / "pedidos"
     spec_dir.mkdir(parents=True)
-    (spec_dir / "spec.md").write_text(
-        "# Registro de pedido\n\nEl sistema debe ser rápido y amigable para el usuario.\n",
-        encoding="utf-8",
-    )
-
-    # Migración SQL sin COMMENT ON
+    (spec_dir / "spec.md").write_text("# Registro de pedido\n\nEl sistema debe ser rápido y amigable para el usuario.\n", encoding="utf-8")
     sql_dir = tmp_path / "sql"
     sql_dir.mkdir()
-    (sql_dir / "001_init.sql").write_text(
-        "CREATE TABLE pedidos (id uuid PRIMARY KEY DEFAULT uuidv7());\n",
-        encoding="utf-8",
-    )
+    (sql_dir / "001_init.sql").write_text("CREATE TABLE pedidos (id uuid PRIMARY KEY DEFAULT uuidv7());\n", encoding="utf-8")
 
+
+def _controls(rep):
+    return {c["control_id"]: c for c in rep["standards_matrix"]}
+
+
+def test_micro_audit_runs_every_methodology_check_without_any_organization(tmp_path: Path):
+    """Solo con ROS se aplica la micro-auditoría completa, con textos genéricos y sin nombre de ninguna organización."""
+    _methodology_project(tmp_path)
     rep = run_micro_audit(tmp_path, with_network=False, with_tools=False)
-    assert rep["org_profile"]["detected"] is True
-    assert rep["documentation_audit"]["total_documents"] >= 2
+    assert rep["organization_profile"]["detected"] is False
     assert rep["documentation_audit"]["broken_links"] == 1
     assert rep["documentation_audit"]["draft_markers"] == 1
 
     rules = {f["rule"] for f in rep["findings"]}
-    assert "DOC-BROKEN-LINK" in rules
-    assert "DOC-DRAFT-PLACEHOLDER" in rules
-    assert "DOC-SQL-COMMENT-MISSING" in rules
-    assert "DOC-API-OPENAPI-MISSING" in rules
-    assert "ORG-SPRING-PREAUTHORIZE" in rules
-    assert "ORG-MET-6CAMPOS" in rules
-    assert "ORG-MET-CRITERIO-SUBJETIVO" in rules
+    assert {"DOC-BROKEN-LINK", "DOC-DRAFT-PLACEHOLDER", "DOC-SQL-COMMENT-MISSING", "DOC-API-OPENAPI-MISSING"} <= rules
+    assert {"ROS-MET-6CAMPOS", "ROS-MET-CRITERIO-SUBJETIVO"} <= rules
+    assert "ROS-SPRING-PREAUTHORIZE" not in rules          # política de la organización: apagada por omisión
+    assert rep["summary"]["by_pillar"]["metodologia"] >= 2
+
+    ctl = _controls(rep)
+    assert {"ROS-MET-ETAPA1", "ROS-MET-ETAPA3-QA", "ROS-MET-WCAG", "ROS-SQL-AUDIT", "ROS-AUTHZ", "ROS-KIT-RULES", "ROS-MET-CIERRE"} <= set(ctl)
+    assert ctl["ROS-MET-ETAPA1"]["status"] == "NO_CUMPLE"
+    assert ctl["ROS-MET-WCAG"]["status"] == "NO_EVALUADO"   # sin plantillas de interfaz: no se declara cumplido
+    assert "docs/90-acta-cierre-etapa.md" in ctl["ROS-MET-CIERRE"]["evidence"]
+    assert "ENT-07" not in ctl["ROS-MET-CIERRE"]["evidence"]
+    kinds = {d["path"]: d["kind"] for d in rep["documentation_audit"]["documents"]}
+    assert kinds["docs/90-acta-cierre-etapa.md"] == "Entregable de la metodología"
+    assert kinds["docs/ENT-07-acta.md"] != "Entregable de la metodología"
+
+
+def test_organization_profile_changes_texts_and_tightens_policies(tmp_path: Path):
+    """Con `.agent/micro-audit-profile.json` las mismas comprobaciones salen con los nombres de la organización y su política."""
+    _methodology_project(tmp_path)
+    (tmp_path / ".agent").mkdir()
+    (tmp_path / ".agent" / "micro-audit-profile.json").write_text(json.dumps({
+        "perfil": "Perfil ACME", "marco": "Metodología ACME", "prefijo": "ACME", "fuente": "acme-kit",
+        "metodologia": "Método ACME v2", "plantilla_requerimientos": "Guía ACME (ENT-01)",
+        "entregables_regex": r"ENT-\d+", "autorizacion_por_metodo_spring": True, "accesibilidad_obligatoria": True,
+        "textos": {"SQL-AUDIT": {"name": "Estándar de auditoría ACME"}},
+    }), encoding="utf-8")
+    rep = run_micro_audit(tmp_path, with_network=False, with_tools=False)
+    prof = rep["organization_profile"]
+    assert prof["detected"] is True and prof["profile"] == "Perfil ACME" and prof["framework"] == "Metodología ACME"
+
+    rules = {f["rule"]: f for f in rep["findings"]}
+    assert {"ACME-MET-6CAMPOS", "ACME-MET-CRITERIO-SUBJETIVO", "ACME-SPRING-PREAUTHORIZE"} <= set(rules)
+    assert "Método ACME v2 — Etapa 1 · Guía ACME (ENT-01)" == rules["ACME-MET-6CAMPOS"]["standard"]
+    assert not any(r.startswith("ROS-") for r in rules)
+
+    ctl = _controls(rep)
+    assert ctl["ACME-SQL-AUDIT"]["name"] == "Estándar de auditoría ACME"
+    assert ctl["ACME-AUTHZ"]["status"] == "NO_CUMPLE" and "@PreAuthorize=0/1" in ctl["ACME-AUTHZ"]["evidence"]
+    assert ctl["ACME-MET-WCAG"]["name"].endswith("(obligatoria)")
+    assert "docs/ENT-07-acta.md" in ctl["ACME-MET-CIERRE"]["evidence"]
+    assert all(c["framework"] == "Metodología ACME" for k, c in ctl.items() if k.startswith("ACME-"))
+    kinds = {d["path"]: d["kind"] for d in rep["documentation_audit"]["documents"]}
+    assert kinds["docs/ENT-07-acta.md"] == "Entregable de la metodología"
+
+
+def test_malformed_organization_profile_stops_the_audit(tmp_path: Path):
+    from scripts.micro_audit import main
+    (tmp_path / ".agent").mkdir()
+    (tmp_path / ".agent" / "micro-audit-profile.json").write_text('{"prefijo": "X", "clave_inventada": 1}', encoding="utf-8")
+    assert main(["--path", str(tmp_path), "--no-tools"]) == 2
 
 
 def test_consumer_project_excludes_installed_agent_kit_modules(tmp_path: Path):
@@ -201,3 +231,15 @@ def test_consumer_project_excludes_installed_agent_kit_modules(tmp_path: Path):
     assert not any(fp.startswith((".agents/", ".claude/", "skills/", "sql/agent_memory.sql")) for fp in files)
 
 
+
+
+def test_profile_template_is_a_valid_profile(tmp_path: Path):
+    """La plantilla que se documenta como ejemplo carga sin error y aplica sus nombres."""
+    import shutil
+    template = Path(__file__).resolve().parent.parent / "templates" / "micro-audit" / "micro-audit-profile.json"
+    _methodology_project(tmp_path)
+    (tmp_path / ".agent").mkdir()
+    shutil.copy(template, tmp_path / ".agent" / "micro-audit-profile.json")
+    rep = run_micro_audit(tmp_path, with_network=False, with_tools=False)
+    assert rep["organization_profile"]["detected"] is True
+    assert "MIORG-MET-ETAPA1" in {c["control_id"] for c in rep["standards_matrix"]}

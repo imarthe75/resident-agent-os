@@ -1,5 +1,6 @@
 """The developer rule catalogue (skills/prevencion-hallazgos-seguridad-calidad) stays consistent with the skills that cite it."""
 import glob
+import os
 import re
 import unittest
 from pathlib import Path
@@ -35,7 +36,8 @@ class TestRuleCatalog(unittest.TestCase):
         self.assertEqual(bad, [])
 
     def test_generic_framework_names_no_organization_or_product(self):
-        pat = re.compile(r"(?i)centinela|org|org\b")
+        extra = [re.escape(n.strip()) for n in os.getenv("ROS_FORBIDDEN_NAMES", "").split(",") if n.strip()]
+        pat = re.compile(r"(?i)" + "|".join(["centinela"] + extra))
         hits = [str(p.relative_to(ROOT)) for p in list((ROOT / "skills").rglob("*.md")) + [ROOT / "docs" / "GUIA_POR_ROL.md"]
                 if pat.search(p.read_text(encoding="utf-8"))]
         self.assertEqual(hits, [])

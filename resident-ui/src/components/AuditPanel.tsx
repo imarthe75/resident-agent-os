@@ -74,9 +74,10 @@ interface AuditPayload {
       broken_links: string[];
     }>;
   } | null;
-  org_profile: {
+  organization_profile: {
     detected: boolean;
     profile: string;
+    framework?: string;
     markers: string[];
   } | null;
   findings: AuditFinding[];
@@ -109,7 +110,7 @@ const PILLAR_LABELS: Record<string, string> = {
   desarrollo: "Desarrollo / BD",
   accesibilidad: "Accesibilidad (WCAG)",
   documentacion: "Documentación y Manuales",
-  org: "Estándares ORG",
+  metodologia: "Metodología y estándares",
   cmmi: "CMMI v3.0",
   iso27001: "ISO 27001",
   dependencias: "Dependencias / Versiones",
@@ -274,22 +275,22 @@ export default function AuditPanel() {
         ]} />
       </div>
 
-      {/* Aviso transparente de alcance y perfil ORG */}
+      {/* Aviso transparente de alcance y perfil de la organización */}
       <div className="rounded-lg border border-zinc-800 bg-zinc-900/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="text-zinc-300 leading-relaxed max-w-4xl">
           <span className="font-mono text-green-400 font-bold mr-2">ALCANCE HONESTO:</span>
           {data?.scope_notice ||
             "Auditoría local shift-left sobre código, documentación y configuración. Los controles fuera del árbol local se declaran explícitamente como NO_EVALUADO."}
         </div>
-        {data?.org_profile && (
+        {data?.organization_profile && (
           <span
             className={`px-2.5 py-1 rounded border font-mono text-[11px] shrink-0 ${
-              data.org_profile.detected
+              data.organization_profile.detected
                 ? "border-green-700 bg-green-950/40 text-green-300"
                 : "border-zinc-700 bg-zinc-950 text-zinc-400"
             }`}
           >
-            {data.org_profile.profile}
+            {data.organization_profile.profile}
           </span>
         )}
       </div>
@@ -412,9 +413,9 @@ export default function AuditPanel() {
                 },
                 {
                   id: "standards",
-                  label: `CMMI / ISO / ORG (${data.standards_matrix.length})`,
+                  label: `CMMI / ISO / ${data.organization_profile?.framework || "Metodología"} (${data.standards_matrix.length})`,
                   title: "Matriz de Estándares",
-                  help: "Muestra cada control verificable de CMMI v3.0, ISO/IEC 27001 y Estándares ORG con su evidencia real o estado NO_EVALUADO.",
+                  help: "Muestra cada control verificable de CMMI v3.0, ISO/IEC 27001 y de la metodología de entrega y estándares del proyecto con su evidencia real o estado NO_EVALUADO.",
                 },
                 {
                   id: "engines",
@@ -461,7 +462,7 @@ export default function AuditPanel() {
                                 key={p}
                                 className="px-2 py-0.5 rounded bg-zinc-950 border border-zinc-700 text-[10px] font-mono text-zinc-300"
                               >
-                                {PILLAR_LABELS[p] || p}
+                                {(p === "metodologia" && data.organization_profile?.framework) || PILLAR_LABELS[p] || p}
                               </span>
                             ))}
                           </div>
@@ -509,7 +510,7 @@ export default function AuditPanel() {
                   <option value="TODOS">Pilar: TODOS</option>
                   {Object.entries(PILLAR_LABELS).map(([k, label]) => (
                     <option key={k} value={k}>
-                      {label} ({data.summary?.by_pillar?.[k] ?? 0})
+                      {(k === "metodologia" && data.organization_profile?.framework) || label} ({data.summary?.by_pillar?.[k] ?? 0})
                     </option>
                   ))}
                 </select>
@@ -568,7 +569,7 @@ export default function AuditPanel() {
                             {f.rule}
                           </span>
                           <span className="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 font-mono text-[10px] text-zinc-300">
-                            {PILLAR_LABELS[f.pillar] || f.pillar}
+                            {(f.pillar === "metodologia" && data.organization_profile?.framework) || PILLAR_LABELS[f.pillar] || f.pillar}
                           </span>
                           <span className="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 font-mono text-[10px] text-cyan-300">
                             {f.module}
@@ -699,19 +700,19 @@ export default function AuditPanel() {
             </div>
           )}
 
-          {/* TAB 4: CMMI / ISO / ORG */}
+          {/* TAB 4: CMMI / ISO / metodología */}
           {tab === "standards" && (
             <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-5 space-y-4">
-              {data.org_profile && (
+              {data.organization_profile && (
                 <div className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-3.5 text-xs font-mono">
-                  <div className="text-zinc-200 font-bold">Perfil organizacional: {data.org_profile.profile}</div>
-                  {data.org_profile.detected ? (
+                  <div className="text-zinc-200 font-bold">Perfil organizacional: {data.organization_profile.profile}</div>
+                  {data.organization_profile.detected ? (
                     <div className="text-green-400 mt-1">
-                      Marcadores detectados: {data.org_profile.markers.join(", ")}
+                      Perfil cargado desde: {data.organization_profile.markers.join(", ")}
                     </div>
                   ) : (
                     <div className="text-zinc-400 mt-1">
-                      Al instalar el Kit ORG en un proyecto, esta sección activa automáticamente las comprobaciones de auditoría SQL ORG, `@PreAuthorize` y entregables ORG.
+                      Todas las comprobaciones de la metodología corren con textos genéricos. Una organización puede instalar `.agent/micro-audit-profile.json` para usar sus propios nombres de normas, controles y entregables, y endurecer políticas (por ejemplo, `@PreAuthorize` obligatorio).
                     </div>
                   )}
                 </div>

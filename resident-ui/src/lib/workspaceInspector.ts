@@ -796,9 +796,10 @@ export interface MicroAuditReportPayload {
       broken_links: string[];
     }>;
   } | null;
-  org_profile: {
+  organization_profile: {
     detected: boolean;
     profile: string;
+    framework?: string;
     markers: string[];
   } | null;
   findings: MicroAuditFinding[];
@@ -847,13 +848,13 @@ export function readMicroAuditReport(workspaceRoot: string, dataDir: string): Mi
       modules: [],
       standards_matrix: [],
       documentation_audit: null,
-      org_profile: null,
+      organization_profile: null,
       findings: [],
       external_tools: [],
       imported_sources: [],
       preflight: null,
       scope_notice:
-        "Auditoría local shift-left sobre código, documentación, manuales y controles verificables de seguridad, desarrollo, WCAG, CMMI v3.0, ISO 27001 y Estándares ORG.",
+        "Auditoría local shift-left sobre código, documentación, manuales y controles verificables de seguridad, desarrollo, WCAG, CMMI v3.0, ISO 27001 y de la metodología de entrega del proyecto.",
       command,
     };
   }
@@ -870,7 +871,7 @@ export function readMicroAuditReport(workspaceRoot: string, dataDir: string): Mi
     modules: Array.isArray(raw.modules) ? raw.modules : [],
     standards_matrix: Array.isArray(raw.standards_matrix) ? raw.standards_matrix : [],
     documentation_audit: raw.documentation_audit || null,
-    org_profile: raw.org_profile || null,
+    organization_profile: raw.organization_profile || null,
     findings: Array.isArray(raw.findings) ? raw.findings : [],
     external_tools: Array.isArray(raw.external_tools) ? raw.external_tools : [],
     imported_sources: Array.isArray(raw.imported_sources) ? raw.imported_sources : [],

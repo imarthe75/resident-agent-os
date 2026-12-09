@@ -1,0 +1,17 @@
+{
+  "_doc": "Copia este archivo a .agent/micro-audit-profile.json para que scripts/micro_audit.py use los nombres de tu organización. Todas las claves son opcionales; una clave desconocida detiene la auditoría (sin informe con textos a medias). Las comprobaciones son las mismas con o sin este archivo.",
+  "perfil": "Perfil de Mi Organización",
+  "marco": "Metodología y estándares de Mi Organización",
+  "prefijo": "MIORG",
+  "fuente": "miorg-kit",
+  "metodologia": "Metodología de Mi Organización v1",
+  "plantilla_requerimientos": "Guía de análisis (REQ-01)",
+  "entregables_regex": "^(?:0[0-3]|1[0-3]|2[0-2]|30|4[01]|5[0-3]|6[01]|90)-[a-z0-9-]+\\.(?:md|docx|pdf)$",
+  "herramienta_entregables": "las plantillas de skills/metodologia-entrega",
+  "autorizacion_por_metodo_spring": false,
+  "accesibilidad_obligatoria": false,
+  "textos": {
+    "SQL-AUDIT": {"name": "Estándar de auditoría PostgreSQL de Mi Organización"},
+    "MET-CIERRE": {"name": "Etapas 4–5 · Aceptación, entregables firmados y acta de cierre"}
+  }
+}

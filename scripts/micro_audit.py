@@ -621,11 +621,15 @@ def collect_verifiers(root: Path, with_network: bool = False) -> Tuple[List[Dict
     return findings, by_name
 
 
-def _classify_doc(rel_path: str) -> str:
+DELIVERABLE_KIND = "Entregable de la metodología"
+
+
+def _classify_doc(rel_path: str, deliverable_re: Optional["re.Pattern[str]"] = None) -> str:
     low = rel_path.lower()
     name = Path(rel_path).name.lower()
-    if "art-" in name or "/entregas/" in f"/{low}":
-        return "Entregable ORG"
+    pattern = deliverable_re or re.compile(_PROFILE_DEFAULTS["entregables_regex"], re.IGNORECASE)
+    if pattern.search(Path(rel_path).name) or "/entregas/" in f"/{low}":
+        return DELIVERABLE_KIND
     if "adr" in low or low.startswith("decisions/"):
         return "Arquitectura / ADR"
     if "spec" in low:
@@ -641,6 +645,7 @@ def _classify_doc(rel_path: str) -> str:
 
 def evaluate_documentation_and_manuals(root: Path) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
     """Audita documentación base, manuales (usuario/instalación/técnicos), enlaces rotos, SQL COMMENT ON y OpenAPI."""
+    deliverable_re = re.compile(load_org_profile(root)[0]["entregables_regex"], re.IGNORECASE)
     findings: List[Dict[str, Any]] = []
     manuals: List[Dict[str, Any]] = []
     checks: List[Dict[str, Any]] = []
@@ -674,7 +679,7 @@ def evaluate_documentation_and_manuals(root: Path) -> Tuple[Dict[str, Any], List
         if rel in seen_docs:
             continue
         seen_docs.add(rel)
-        kind = _classify_doc(rel)
+        kind = _classify_doc(rel, deliverable_re)
         size_bytes = 0
         has_h1 = False
         has_draft_marker = False
@@ -779,7 +784,7 @@ def evaluate_documentation_and_manuals(root: Path) -> Tuple[Dict[str, Any], List
 
     # 3. Manuales de instalación / usuario
     has_manual = any(
-        m["kind"] in ("Manual de Instalación", "Manual de Usuario / Operación", "Entregable ORG") for m in manuals
+        m["kind"] in ("Manual de Instalación", "Manual de Usuario / Operación", DELIVERABLE_KIND) for m in manuals
     )
     checks.append(
         {
@@ -787,7 +792,7 @@ def evaluate_documentation_and_manuals(root: Path) -> Tuple[Dict[str, Any], List
             "name": "Manuales de instalación / usuario presentes",
             "status": "CUMPLE" if has_manual else "NO_EVALUADO",
             "evidence": (
-                f"{sum(1 for m in manuals if m['kind'] in ('Manual de Instalación', 'Manual de Usuario / Operación', 'Entregable ORG'))} manual(es) detectado(s)"
+                f"{sum(1 for m in manuals if m['kind'] in ('Manual de Instalación', 'Manual de Usuario / Operación', DELIVERABLE_KIND))} manual(es) detectado(s)"
                 if has_manual
                 else "No se detectaron archivos dedicados en docs/, documentacion/, manuales/ o INSTALAR.md"
             ),
@@ -914,53 +919,81 @@ def has_required_kit_rules(root: Path) -> bool:
     return all((root / "rules" / language / "rules.md").is_file() for language in languages)
 
 
-def evaluate_org_standards(
+# ----------------------------------------------------------------------------- metodología de entrega y estándares del proyecto
+# Todas las comprobaciones son genéricas y corren siempre. Una organización que adopta ROS puede instalar `.agent/micro-audit-profile.json`
+# para usar sus propios nombres (marco, normas, prefijo de controles, patrón de entregables) y activar políticas más estrictas; el
+# framework no trae ningún nombre de organización.
+PROFILE_FILE = ".agent/micro-audit-profile.json"
+_PROFILE_DEFAULTS: Dict[str, Any] = {
+    "perfil": "Perfil genérico de resident-agent-os",
+    "marco": "Metodología de entrega y estándares del proyecto",
+    "prefijo": "ROS",
+    "fuente": "ros-micro-audit",
+    "metodologia": "Metodología de entrega (skills/metodologia-entrega)",
+    "plantilla_requerimientos": "plantilla 10-requerimientos.md",
+    # Entregables con el nombre de su plantilla (00-registro-adaptacion, 10-requerimientos, 41-acta-aceptacion, 90-acta-cierre-etapa…).
+    "entregables_regex": r"^(?:0[0-3]|1[0-3]|2[0-2]|30|4[01]|5[0-3]|6[01]|90)-[a-z0-9-]+\.(?:md|docx|pdf)$",
+    "herramienta_entregables": "las plantillas de skills/metodologia-entrega",
+    "autorizacion_por_metodo_spring": False,  # True: todo @RestController lleva @PreAuthorize (política, no solo buena práctica)
+    "accesibilidad_obligatoria": False,       # True: WCAG aplica aunque .agent/PROFILE.json diga has_ui=false
+    "textos": {},                             # por clave de control: name / standard / title / remediation
+}
+
+
+def load_org_profile(root: Path) -> Tuple[Dict[str, Any], bool]:
+    """Perfil de la organización (o el genérico). Un perfil mal formado falla de forma explícita: no se audita con textos a medias."""
+    cfg = dict(_PROFILE_DEFAULTS)
+    f = root / PROFILE_FILE
+    if not f.is_file():
+        return cfg, False
+    try:
+        data = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"{PROFILE_FILE} no es JSON válido: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ValueError(f"{PROFILE_FILE} debe ser un objeto JSON")
+    unknown = sorted(set(data) - set(_PROFILE_DEFAULTS) - {"_doc"})
+    if unknown:
+        raise ValueError(f"{PROFILE_FILE}: claves desconocidas {unknown}")
+    re.compile(data.get("entregables_regex", cfg["entregables_regex"]))
+    cfg.update({k: v for k, v in data.items() if k != "_doc"})
+    return cfg, True
+
+
+def evaluate_methodology_standards(
     root: Path,
     verifier_map: Dict[str, Any],
     existing_findings: Optional[List[Dict[str, Any]]] = None,
 ) -> Tuple[Dict[str, Any], List[Dict[str, Any]], List[Dict[str, Any]]]:
-    """Detecta si el Kit ORG está instalado y verifica el cumplimiento de la Metodología ORG y estándares ORG."""
-    marker_paths = (
-        ".agents/skills/estandares-desarrollo-org",
-        "skills/estandares-desarrollo-org",
-        ".agents/skills/metodologia-ca",
-        "skills/metodologia-ca",
-        "rules/centinela/rules.md",
-        ".agents/skills/postgres-audit",
-        ".agents/skills/reglas-negocio-core-starter",
-        ".agents/skills/manuales-usuario-ca",
-        "kit/overlay.json",
-    )
-    found_markers = [m for m in marker_paths if (root / m).exists()]
-    detected = len(found_markers) > 0
+    """Metodología de entrega y estándares del proyecto: requerimientos completos y comprobables, QA, accesibilidad, auditoría SQL,
+    autorización, instalación de reglas y cierre de etapa. Corre siempre; el perfil solo cambia nombres y endurece políticas."""
+    cfg, has_profile = load_org_profile(root)
     existing_findings = existing_findings or []
+    marco, prefijo, fuente = cfg["marco"], cfg["prefijo"], cfg["fuente"]
+    textos: Dict[str, Dict[str, str]] = cfg.get("textos") or {}
 
-    if not detected:
-        profile = {
-            "detected": False,
-            "profile": "Estándar base (Kit ORG no instalado)",
-            "markers": [],
-        }
-        controls = [
-            {
-                "framework": "Metodología y Estándares ORG",
-                "control_id": "KIT-ORG",
-                "name": "Metodología ORG (Manual v3.7) y estándares específicos del Kit ORG",
-                "status": "NO_EVALUADO",
-                "evidence": "Kit ORG no detectado en este repositorio; se aplican únicamente los estándares base del framework.",
-            }
-        ]
-        return profile, controls, []
+    def txt(key: str, field: str, default: str) -> str:
+        return (textos.get(key) or {}).get(field, default)
+
+    def control(key: str, name: str, status: str, evidence: str) -> Dict[str, Any]:
+        return {"framework": marco, "control_id": f"{prefijo}-{key}", "name": txt(key, "name", name), "status": status, "evidence": evidence}
+
+    def finding(key: str, *, standard: str, title: str, remediation: str, **kw: Any) -> Dict[str, Any]:
+        return _make_finding(rule=f"{prefijo}-{key}", pillar="metodologia", source=fuente,
+                             standard=txt(key, "standard", standard), title=txt(key, "title", title),
+                             remediation=txt(key, "remediation", remediation), **kw)
 
     profile = {
-        "detected": True,
-        "profile": "Kit ORG / Metodología ORG activa",
-        "markers": found_markers,
+        "detected": has_profile,
+        "profile": cfg["perfil"],
+        "framework": marco,
+        "markers": [PROFILE_FILE] if has_profile else [],
     }
     controls: List[Dict[str, Any]] = []
     findings: List[Dict[str, Any]] = []
+    metodologia = cfg["metodologia"]
 
-    # 1. Metodología ORG — Etapa 1: Especificaciones con los 6 campos obligatorios (Guía de Análisis v1.2)
+    # 1. Etapa 1 · Requerimientos: los 6 campos y criterios comprobables
     spec_files: List[Path] = []
     if (root / "docs" / "specs").is_dir():
         spec_files.extend(sorted((root / "docs" / "specs").rglob("spec.md")))
@@ -975,213 +1008,135 @@ def evaluate_org_standards(
         ("Criterios de aceptación", re.compile(r"\bcriterios?\s+de\s+aceptaci[oó]n\b", re.IGNORECASE)),
     )
     subjective_re = re.compile(r"\b(?:r[aá]pido|f[aá]cil\s+de\s+usar|amigable|intuitivo|bonito|agradable)\b", re.IGNORECASE)
+    standard_e1 = f"{metodologia} — Etapa 1 · {cfg['plantilla_requerimientos']}"
 
     incomplete_specs: List[str] = []
     subjective_hits = 0
     for sf in spec_files:
         rel = sf.relative_to(root).as_posix()
-        txt = sf.read_text(encoding="utf-8", errors="replace")
-        has_title = any(ln.lstrip().startswith("#") for ln in txt.splitlines()[:15])
-        missing_fields = [label for label, pat in six_field_checks if not pat.search(txt)]
+        text = sf.read_text(encoding="utf-8", errors="replace")
+        has_title = any(ln.lstrip().startswith("#") for ln in text.splitlines()[:15])
+        missing_fields = [label for label, pat in six_field_checks if not pat.search(text)]
         if not has_title:
             missing_fields.insert(0, "Nombre")
         if missing_fields:
             incomplete_specs.append(f"{rel} (faltan: {', '.join(missing_fields)})")
-            findings.append(
-                _make_finding(
-                    rule="ORG-MET-6CAMPOS",
-                    pillar="org",
-                    standard="Metodología ORG — Etapa 1 · Guía de Análisis v1.2 (ART-F1-03)",
-                    severity="MEDIA",
-                    file_path=rel,
-                    line=1,
-                    snippet=f"Campos faltantes en especificación: {', '.join(missing_fields)}",
-                    title="Especificación incompleta frente a los 6 campos de la Metodología ORG",
-                    remediation="Completa los 6 campos obligatorios: Nombre (verbo + resultado), Actor, Camino principal, Alternos, Reglas de negocio (RN) y Criterios de aceptación comprobables.",
-                    source="org-kit",
-                )
-            )
-        for idx, ln in enumerate(txt.splitlines(), start=1):
+            findings.append(finding(
+                "MET-6CAMPOS", standard=standard_e1, severity="MEDIA", file_path=rel, line=1,
+                snippet=f"Campos faltantes en especificación: {', '.join(missing_fields)}",
+                title="Especificación incompleta frente a los 6 campos obligatorios de un requerimiento",
+                remediation="Completa los 6 campos obligatorios: Nombre (verbo + resultado), Actor, Camino principal, Alternos, "
+                            "Reglas de negocio (RN) y Criterios de aceptación comprobables."))
+        for idx, ln in enumerate(text.splitlines(), start=1):
             if subjective_re.search(ln):
                 subjective_hits += 1
-                findings.append(
-                    _make_finding(
-                        rule="ORG-MET-CRITERIO-SUBJETIVO",
-                        pillar="org",
-                        standard="Metodología ORG — Etapa 1 · Guía de Análisis v1.2",
-                        severity="BAJA",
-                        file_path=rel,
-                        line=idx,
-                        snippet=ln,
-                        title="Criterio o redacción subjetiva no comprobable en especificación",
-                        remediation="Sustituye adjetivos subjetivos («rápido», «fácil», «amigable», «intuitivo») por criterios medibles y verificables sin opinión.",
-                        source="org-kit",
-                    )
-                )
+                findings.append(finding(
+                    "MET-CRITERIO-SUBJETIVO", standard=standard_e1, severity="BAJA", file_path=rel, line=idx, snippet=ln,
+                    title="Criterio o redacción subjetiva no comprobable en especificación",
+                    remediation="Sustituye adjetivos subjetivos («rápido», «fácil», «amigable», «intuitivo») por criterios medibles y "
+                                "verificables sin opinión."))
+    controls.append(control(
+        "MET-ETAPA1", "Etapa 1 · Requerimientos con los 6 campos y criterios comprobables",
+        "NO_EVALUADO" if not spec_files else ("NO_CUMPLE" if (incomplete_specs or subjective_hits > 0) else "CUMPLE"),
+        "Sin especificaciones en docs/specs/*/spec.md ni .agent/SPECS.md" if not spec_files
+        else f"{len(spec_files) - len(incomplete_specs)}/{len(spec_files)} especificación(es) completas; criterios subjetivos={subjective_hits}"))
 
-    controls.append(
-        {
-            "framework": "Metodología y Estándares ORG",
-            "control_id": "ORG-MET-ETAPA1",
-            "name": "Etapa 1 · Requerimientos con los 6 campos ORG y criterios comprobables",
-            "status": (
-                "NO_EVALUADO"
-                if not spec_files
-                else ("NO_CUMPLE" if (incomplete_specs or subjective_hits > 0) else "CUMPLE")
-            ),
-            "evidence": (
-                "Sin especificaciones en docs/specs/*/spec.md ni .agent/SPECS.md"
-                if not spec_files
-                else f"{len(spec_files) - len(incomplete_specs)}/{len(spec_files)} especificación(es) completas; criterios subjetivos={subjective_hits}"
-            ),
-        }
-    )
-
-    # 2. Etapa 1–3 · Trazabilidad (ART-F1-04 / spec_traceability) y calidad de pruebas
+    # 2. Etapa 3 · Construcción y QA (y trazabilidad requisito ↔ prueba)
     spec_tr = verifier_map.get("spec_traceability", {}).get("status", "NO_EVALUADO")
     tests_iso = verifier_map.get("tests_isolated", {}).get("status", "NO_EVALUADO")
     no_stubs_st = verifier_map.get("no_stubs", {}).get("status", "NO_EVALUADO")
     no_silent_st = verifier_map.get("no_silent_except", {}).get("status", "NO_EVALUADO")
     qa_statuses = (tests_iso, no_stubs_st, no_silent_st)
-    controls.append(
-        {
-            "framework": "Metodología y Estándares ORG",
-            "control_id": "ORG-MET-ETAPA3-QA",
-            "name": "Etapa 3 · Construcción y QA (código real sin stubs, manejo de errores y pruebas aisladas)",
-            "status": (
-                "NO_CUMPLE"
-                if "NO_CUMPLE" in qa_statuses or spec_tr == "NO_CUMPLE"
-                else ("CUMPLE" if "CUMPLE" in qa_statuses else "NO_EVALUADO")
-            ),
-            "evidence": f"no_stubs={no_stubs_st}; no_silent_except={no_silent_st}; tests_isolated={tests_iso}; spec_traceability={spec_tr}",
-        }
-    )
+    controls.append(control(
+        "MET-ETAPA3-QA", "Etapa 3 · Construcción y QA (código real sin stubs, manejo de errores y pruebas aisladas)",
+        "NO_CUMPLE" if "NO_CUMPLE" in qa_statuses or spec_tr == "NO_CUMPLE" else ("CUMPLE" if "CUMPLE" in qa_statuses else "NO_EVALUADO"),
+        f"no_stubs={no_stubs_st}; no_silent_except={no_silent_st}; tests_isolated={tests_iso}; spec_traceability={spec_tr}"))
 
-    # 3. Etapa 2 · Accesibilidad WCAG 2.1 AA (requisito legal obligatorio en ORG)
+    # 3. Etapa 2 · Accesibilidad WCAG 2.1 AA: aplica si el proyecto tiene interfaz (o si la organización la hace obligatoria)
+    has_ui = True
+    prof = root / ".agent" / "PROFILE.json"
+    if prof.is_file():
+        try:
+            has_ui = bool(json.loads(prof.read_text(encoding="utf-8")).get("has_ui", True))
+        except (OSError, ValueError) as exc:
+            raise ValueError(f".agent/PROFILE.json no es JSON válido: {exc}") from exc
+    ui_templates = [p for p in _walk_source_files(root)
+                    if p.suffix.lower() in (".html", ".jsx", ".tsx", ".vue", ".svelte")
+                    and not _is_doc_or_test(p.relative_to(root).as_posix())]
     wcag_findings = [f for f in existing_findings if f["pillar"] == "accesibilidad"]
-    controls.append(
-        {
-            "framework": "Metodología y Estándares ORG",
-            "control_id": "ORG-MET-WCAG",
-            "name": "Etapa 2 · Accesibilidad WCAG 2.1 AA (obligatoria en proyectos ORG)",
-            "status": "NO_CUMPLE" if wcag_findings else "CUMPLE",
-            "evidence": f"{len(wcag_findings)} hallazgo(s) estáticos WCAG 2.1 detectados en plantillas UI",
-        }
-    )
+    if not has_ui and not cfg["accesibilidad_obligatoria"]:
+        wcag_status, wcag_ev = "NO_EVALUADO", "No aplica: .agent/PROFILE.json declara has_ui=false"
+    elif not ui_templates:
+        wcag_status, wcag_ev = "NO_EVALUADO", "Sin plantillas de interfaz (.html/.jsx/.tsx/.vue/.svelte) que revisar"
+    else:
+        wcag_status = "NO_CUMPLE" if wcag_findings else "CUMPLE"
+        wcag_ev = f"{len(wcag_findings)} hallazgo(s) estáticos WCAG 2.1 en {len(ui_templates)} plantilla(s) de interfaz"
+    controls.append(control(
+        "MET-WCAG", "Etapa 2 · Accesibilidad WCAG 2.1 AA" + (" (obligatoria)" if cfg["accesibilidad_obligatoria"] else ""),
+        wcag_status, wcag_ev))
 
-    # 4. Estándar de Auditoría PostgreSQL ORG (uuidv7 + triggers de auditoría)
+    # 4. Estándar de auditoría PostgreSQL (PK uuid + triggers de auditoría; sql/auditoria_estandar_completo.sql)
     pk_st = verifier_map.get("pk_uuid", {}).get("status", "NO_EVALUADO")
     trig_st = verifier_map.get("audit_triggers", {}).get("status", "NO_EVALUADO")
-    sql_audit_status = (
-        "NO_CUMPLE"
-        if "NO_CUMPLE" in (pk_st, trig_st)
-        else ("CUMPLE" if "CUMPLE" in (pk_st, trig_st) else "NO_EVALUADO")
-    )
-    controls.append(
-        {
-            "framework": "Metodología y Estándares ORG",
-            "control_id": "ORG-SQL-AUDIT",
-            "name": "Estándar de Auditoría PostgreSQL ORG (PK UUIDv7 + triggers de auditoría)",
-            "status": sql_audit_status,
-            "evidence": f"pk_uuid={pk_st}; audit_triggers={trig_st}",
-        }
-    )
+    controls.append(control(
+        "SQL-AUDIT", "Estándar de auditoría PostgreSQL (PK uuid + triggers de auditoría)",
+        "NO_CUMPLE" if "NO_CUMPLE" in (pk_st, trig_st) else ("CUMPLE" if "CUMPLE" in (pk_st, trig_st) else "NO_EVALUADO"),
+        f"pk_uuid={pk_st}; audit_triggers={trig_st}"))
 
-    # 5. Autorización Spring @PreAuthorize y delegación OIDC (Authentik)
-    spring_ctrls = []
-    missing_preauth = []
-    for fp in _walk_source_files(root):
-        rel = fp.relative_to(root).as_posix()
-        if _is_doc_or_test(rel) or fp.suffix.lower() != ".java":
-            continue
-        txt = fp.read_text(encoding="utf-8", errors="replace")
-        if "@RestController" in txt:
-            spring_ctrls.append(rel)
-            if "@PreAuthorize" not in txt:
-                missing_preauth.append(rel)
-                findings.append(
-                    _make_finding(
-                        rule="ORG-SPRING-PREAUTHORIZE",
-                        pillar="org",
-                        standard="Estándar ORG / Seguridad Spring Boot",
-                        severity="CRITICA",
-                        file_path=rel,
-                        line=1,
-                        snippet="@RestController sin anotación @PreAuthorize",
+    # 5. Autorización: autenticación declarada y control de función además del de objeto en cada ruta que modifica datos;
+    #    con la política de la organización, además, @PreAuthorize en todo controlador Spring.
+    auth_st = verifier_map.get("endpoints_auth", {}).get("status", "NO_EVALUADO")
+    bfla_st = verifier_map.get("endpoints_function_authz", {}).get("status", "NO_EVALUADO")
+    statuses = [auth_st, bfla_st]
+    evidence = f"endpoints_auth={auth_st}; endpoints_function_authz={bfla_st}"
+    if cfg["autorizacion_por_metodo_spring"]:
+        spring_ctrls, missing_preauth = [], []
+        for fp in _walk_source_files(root):
+            rel = fp.relative_to(root).as_posix()
+            if _is_doc_or_test(rel) or fp.suffix.lower() not in (".java", ".kt"):
+                continue
+            text = fp.read_text(encoding="utf-8", errors="replace")
+            if "@RestController" in text:
+                spring_ctrls.append(rel)
+                if "@PreAuthorize" not in text:
+                    missing_preauth.append(rel)
+                    findings.append(finding(
+                        "SPRING-PREAUTHORIZE", standard="Autorización por método en Spring Boot (política de la organización)",
+                        severity="CRITICA", file_path=rel, line=1, snippet="@RestController sin anotación @PreAuthorize",
                         title="Controlador Spring Boot sin `@PreAuthorize` explícito",
-                        remediation="Anota cada endpoint con `@PreAuthorize(...)` o justifica rutas públicas en `.agent/public-routes.txt`.",
-                        source="org-kit",
-                    )
-                )
-    controls.append(
-        {
-            "framework": "Metodología y Estándares ORG",
-            "control_id": "ORG-AUTHZ-OIDC",
-            "name": "Autorización por método (`@PreAuthorize`) y delegación OIDC (Authentik)",
-            "status": (
-                "NO_EVALUADO"
-                if not spring_ctrls
-                else ("NO_CUMPLE" if missing_preauth else "CUMPLE")
-            ),
-            "evidence": (
-                "Sin controladores Spring Boot (`@RestController`) en este repositorio"
-                if not spring_ctrls
-                else f"{len(spring_ctrls) - len(missing_preauth)}/{len(spring_ctrls)} controladores con @PreAuthorize"
-            ),
-        }
-    )
+                        remediation="Anota cada endpoint con `@PreAuthorize(...)` o justifica rutas públicas en `.agent/public-routes.txt`."))
+        statuses.append("NO_EVALUADO" if not spring_ctrls else ("NO_CUMPLE" if missing_preauth else "CUMPLE"))
+        evidence += (f"; @PreAuthorize={len(spring_ctrls) - len(missing_preauth)}/{len(spring_ctrls)} controladores"
+                     if spring_ctrls else "; sin controladores Spring (@RestController)")
+    controls.append(control(
+        "AUTHZ", "Autorización de endpoints (autenticación declarada y control de función además de objeto)",
+        "NO_CUMPLE" if "NO_CUMPLE" in statuses else ("CUMPLE" if "CUMPLE" in statuses else "NO_EVALUADO"), evidence))
 
-    # 6. Integridad del kit: instrucciones del agente y reglas por stack de v1.0.14.
+    # 6. Instalación de reglas: instrucciones del agente y reglas por stack
     has_agents_md = (root / "AGENTS.md").is_file() or (root / ".agents" / "AGENTS.md").is_file()
     has_language_rules = has_required_kit_rules(root)
     kit_ok = has_agents_md and has_language_rules
-    controls.append(
-        {
-            "framework": "Metodología y Estándares ORG",
-            "control_id": "ORG-KIT-RULES",
-            "name": "Instrucciones y reglas por stack del Kit resident-agent-os",
-            "status": "CUMPLE" if kit_ok else "NO_CUMPLE",
-            "evidence": f"AGENTS.md={has_agents_md}; reglas por stack v1.0.14={has_language_rules}",
-        }
-    )
+    controls.append(control("KIT-RULES", "Instrucciones del agente y reglas por stack instaladas",
+                            "CUMPLE" if kit_ok else "NO_CUMPLE", f"AGENTS.md={has_agents_md}; reglas por stack={has_language_rules}"))
     if not kit_ok:
-        findings.append(
-            _make_finding(
-                rule="ORG-KIT-INCOMPLETE",
-                pillar="org",
-                standard="Estándar ORG (Kit de Agente)",
-                severity="MEDIA",
-                file_path="AGENTS.md",
-                line=None,
-                snippet=f"AGENTS.md={has_agents_md}, reglas por stack v1.0.14={has_language_rules}",
-                title="Instalación incompleta del Kit ORG en el repositorio",
-                remediation="Sincroniza `AGENTS.md` y las reglas por stack (`rules/java`, `rules/angular`, `rules/typescript`, `rules/python`).",
-                source="org-kit",
-            )
-        )
+        findings.append(finding(
+            "KIT-INCOMPLETE", standard="Instalación de resident-agent-os en el proyecto", severity="MEDIA", file_path="AGENTS.md",
+            line=None, snippet=f"AGENTS.md={has_agents_md}, reglas por stack={has_language_rules}",
+            title="Instalación incompleta de las reglas del agente en el repositorio",
+            remediation="Sincroniza `AGENTS.md` y las reglas por stack (`rules/java`, `rules/angular`, `rules/typescript`, `rules/python`)."))
 
-    # 7. Cierre de etapa (Checklist 0A-4 / ART-MC-02, tailoring 0A-2b, entregables firmados ART-* y UAT)
-    art_files = [
-        p.relative_to(root).as_posix()
-        for p in _walk_source_files(root)
-        if re.search(r"ART-[A-Z0-9]+-\d+", p.name, re.IGNORECASE)
-    ]
-    controls.append(
-        {
-            "framework": "Metodología y Estándares ORG",
-            "control_id": "ORG-MET-CIERRE",
-            "name": "Etapas 4–5 · UAT, entregables firmados (`ART-*`), tailoring 0A-2b y checklist 0A-4 (`ART-MC-02`)",
-            "status": "NO_EVALUADO",
-            "evidence": (
-                f"{len(art_files)} artefacto(s) ART-* detectado(s) en el repo ({', '.join(art_files[:4])}); las firmas humanas, UAT y checklist 0A-4 se validan fuera del análisis estático."
-                if art_files
-                else "No se detectaron artefactos ART-* en el repositorio; las firmas, UAT, tailoring 0A-2b y checklist 0A-4 deben validarse con `generador-entregables-ca`."
-            ),
-        }
-    )
+    # 7. Etapas 4–5 y cierre: aceptación del usuario, entregables firmados, adaptación y checklist de cierre (las firmas son humanas)
+    deliverable_re = re.compile(cfg["entregables_regex"], re.IGNORECASE)
+    deliverables = [p.relative_to(root).as_posix() for p in _walk_source_files(root) if deliverable_re.search(p.name)]
+    controls.append(control(
+        "MET-CIERRE", "Etapas 4–5 · Aceptación del usuario, entregables firmados, registro de adaptación y acta de cierre de etapa",
+        "NO_EVALUADO",
+        (f"{len(deliverables)} entregable(s) detectado(s) ({', '.join(deliverables[:4])}); las firmas, la aceptación del usuario y el "
+         "checklist de cierre se validan fuera del análisis estático.")
+        if deliverables else
+        f"No se detectaron entregables en el repositorio; las firmas, la aceptación y el cierre se validan con {cfg['herramienta_entregables']}."))
 
     return profile, controls, findings
-
 
 def evaluate_cmmi_and_iso(
     root: Path,
@@ -1663,13 +1618,13 @@ def run_micro_audit(
     tool_findings, external_tools = run_optional_external_tools(root, enabled=with_tools)
     doc_audit, doc_findings = evaluate_documentation_and_manuals(root)
     base_findings = sast_findings + verifier_findings + imported_findings + tool_findings + doc_findings
-    org_profile, org_controls, org_findings = evaluate_org_standards(
+    org_profile, methodology_controls, methodology_findings = evaluate_methodology_standards(
         root, verifier_map, base_findings
     )
 
-    combined = base_findings + org_findings
+    combined = base_findings + methodology_findings
     cmmi_iso_controls, compliance_findings = evaluate_cmmi_and_iso(root, verifier_map, combined)
-    standards_matrix = cmmi_iso_controls + org_controls
+    standards_matrix = cmmi_iso_controls + methodology_controls
     all_findings = combined + compliance_findings
 
     # Deduplicar por ID conservando el orden de severidad
@@ -1704,7 +1659,7 @@ def run_micro_audit(
         "desarrollo": 0,
         "accesibilidad": 0,
         "documentacion": 0,
-        "org": 0,
+        "metodologia": 0,
         "cmmi": 0,
         "iso27001": 0,
         "dependencias": 0,
@@ -1773,7 +1728,7 @@ def run_micro_audit(
         "modules": modules_summary,
         "standards_matrix": standards_matrix,
         "documentation_audit": doc_audit,
-        "org_profile": org_profile,
+        "organization_profile": org_profile,
         "findings": findings,
         "external_tools": external_tools,
         "imported_sources": imported_sources,
@@ -1809,13 +1764,17 @@ def main(argv: Optional[List[str]] = None) -> int:
     data_dir = Path(args.data_dir).resolve() if args.data_dir else (root / "data")
     out_path = Path(args.out).resolve() if args.out else None
 
-    report = run_micro_audit(
-        root,
-        data_dir=data_dir,
-        with_network=args.with_network,
-        with_tools=not args.no_tools,
-        previous_report_path=out_path,
-    )
+    try:
+        report = run_micro_audit(
+            root,
+            data_dir=data_dir,
+            with_network=args.with_network,
+            with_tools=not args.no_tools,
+            previous_report_path=out_path,
+        )
+    except ValueError as exc:   # perfil u otra configuración del proyecto mal formada: sin informe, nunca con textos a medias
+        print(f"✗ configuración inválida: {exc}", file=sys.stderr)
+        return 2
 
     if out_path:
         out_path.parent.mkdir(parents=True, exist_ok=True)

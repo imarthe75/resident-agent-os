@@ -26,7 +26,7 @@ const PRIMARY_NAV_ITEMS: NavItem[] = [
     path: "/audit",
     helpTitle: "Auditoría Local (Micro-Centinela)",
     helpText:
-      "Indica qué módulo, archivo y línea incumple estándares de Seguridad, Desarrollo/BD, Accesibilidad WCAG, Documentación y Manuales, CMMI v3.0, ISO 27001 y Estándares ORG.",
+      "Indica qué módulo, archivo y línea incumple estándares de Seguridad, Desarrollo/BD, Accesibilidad WCAG, Documentación y Manuales, CMMI v3.0, ISO 27001 y la metodología de entrega del proyecto.",
   },
   {
     name: "⚡ Acciones y Generadores",

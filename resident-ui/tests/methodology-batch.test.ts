@@ -126,7 +126,7 @@ test("paquete metodologia-entrega: con Dockerfile + DECISIONS + frontend aplican
 test("paquete generador-entregables-ca (contrato JSON): esqueletos honestos, sin .docx inventados", async (t) => {
   const skillSrc = path.join(REAL_WORKSPACE, "skills", "generador-entregables-ca");
   if (!fs.existsSync(path.join(skillSrc, "ui-action.json"))) {
-    t.skip("skill ORG no presente en este workspace");
+    t.skip("skill de entregables de la organización no presente en este workspace (es opcional)");
     return;
   }
   const ws = tmp();

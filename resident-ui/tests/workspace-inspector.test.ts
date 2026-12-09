@@ -255,7 +255,7 @@ test("summarizeTelemetry computes real hook savings and per-session history with
   assert.equal(parseFrontmatter("---\nname: demo\n---\nbody").meta.name, "demo");
 });
 
-test("micro-audit: missing report vs populated report with docs and org profile", () => {
+test("micro-audit: missing report vs populated report with docs and organization profile", () => {
   const ws = makeTempWorkspace();
   try {
     const empty = readMicroAuditReport(ws.root, ws.dataDir);
@@ -273,7 +273,7 @@ test("micro-audit: missing report vs populated report with docs and org profile"
         summary: {
           total_findings: 1,
           by_severity: { CRITICA: 0, ALTA: 1, MEDIA: 0, BAJA: 0 },
-          by_pillar: { seguridad: 1, desarrollo: 0, accesibilidad: 0, documentacion: 0, org: 0, cmmi: 0, iso27001: 0, dependencias: 0 },
+          by_pillar: { seguridad: 1, desarrollo: 0, accesibilidad: 0, documentacion: 0, metodologia: 0, cmmi: 0, iso27001: 0, dependencias: 0 },
           modules_affected: 1,
           controls_cumple: 4,
           controls_no_cumple: 1,
@@ -286,7 +286,7 @@ test("micro-audit: missing report vs populated report with docs and org profile"
         modules: [{ module: "backend", total: 1, critica: 0, alta: 1, media: 0, baja: 0, pillars: ["seguridad"] }],
         standards_matrix: [{ framework: "CMMI v3.0", control_id: "VER", name: "Pruebas", status: "CUMPLE", evidence: "OK" }],
         documentation_audit: { total_documents: 2, broken_links: 0, draft_markers: 0, checks: [], documents: [] },
-        org_profile: { detected: true, profile: "Kit ORG activo", markers: ["rules/centinela/rules.md"] },
+        organization_profile: { detected: true, profile: "Perfil ACME", framework: "Metodología ACME", markers: [".agent/micro-audit-profile.json"] },
         findings: [
           {
             id: "SEC-CMD-INJECTION:backend/a.py:3",
@@ -315,7 +315,8 @@ test("micro-audit: missing report vs populated report with docs and org profile"
     const loaded = readMicroAuditReport(ws.root, ws.dataDir);
     assert.equal(loaded.available, true);
     assert.equal(loaded.findings.length, 1);
-    assert.equal(loaded.org_profile?.detected, true);
+    assert.equal(loaded.organization_profile?.detected, true);
+    assert.equal(loaded.organization_profile?.framework, "Metodología ACME");
     assert.equal(loaded.documentation_audit?.total_documents, 2);
   } finally {
     ws.cleanup();

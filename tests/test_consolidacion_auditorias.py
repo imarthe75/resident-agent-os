@@ -1,5 +1,6 @@
 """Skill consolidacion-auditorias-seguridad: lectores SARIF y hallazgos.json, triage de punta a punta y comparación de corridas."""
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -123,7 +124,10 @@ def test_compare_runs_detects_resolved_and_persisting(sarifs, tmp_path):
 
 
 def test_skill_has_no_organization_terms():
-    bad = ("centinela", "org", "org", "authentik", "art-sop", "0b-2", "cliente")
+    # Productos concretos, más los nombres que cada organización añade con ROS_FORBIDDEN_NAMES (separados por comas): el framework
+    # no guarda la lista de nadie.
+    extra = tuple(n.strip().lower() for n in os.getenv("ROS_FORBIDDEN_NAMES", "").split(",") if n.strip())
+    bad = ("centinela", "authentik") + extra
     for p in SKILL.rglob("*"):
         if p.is_file() and p.suffix in (".py", ".md", ".json"):
             low = p.read_text(encoding="utf-8").lower()

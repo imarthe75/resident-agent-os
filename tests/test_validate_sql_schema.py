@@ -121,22 +121,22 @@ class TestAgainstPostgres(unittest.TestCase):
         import psycopg2
         conn = psycopg2.connect(DSN)
         conn.autocommit = True
-        conn.cursor().execute("CREATE TABLE IF NOT EXISTS vss_centinela (id int, n text)")
-        conn.cursor().execute("TRUNCATE vss_centinela")
-        conn.cursor().execute("INSERT INTO vss_centinela VALUES (1, 'a')")
+        conn.cursor().execute("CREATE TABLE IF NOT EXISTS vss_prueba (id int, n text)")
+        conn.cursor().execute("TRUNCATE vss_prueba")
+        conn.cursor().execute("INSERT INTO vss_prueba VALUES (1, 'a')")
         try:
             sts = [vss.Statement("a", 1, "SELECT 1 FROM pg_class WHERE relname = :n"),
                    vss.Statement("a", 2, "SELECT no_existe FROM pg_class"),
-                   vss.Statement("a", 3, "SELECT 1; DELETE FROM vss_centinela"),
-                   vss.Statement("a", 4, "UPDATE vss_centinela SET n = ? WHERE id = ?")]
+                   vss.Statement("a", 3, "SELECT 1; DELETE FROM vss_prueba"),
+                   vss.Statement("a", 4, "UPDATE vss_prueba SET n = ? WHERE id = ?")]
             vss.validate(sts, DSN, 5000)
             self.assertEqual([s.status for s in sts], ["ok", "error_esquema", "no_validable", "ok"])
             self.assertTrue(sts[2].message.startswith("varias sentencias"), sts[2].message)   # no llegó al servidor
             cur = conn.cursor()
-            cur.execute("SELECT id, n FROM vss_centinela")
+            cur.execute("SELECT id, n FROM vss_prueba")
             self.assertEqual(cur.fetchall(), [(1, "a")])           # nada se ejecutó
         finally:
-            conn.cursor().execute("DROP TABLE vss_centinela")
+            conn.cursor().execute("DROP TABLE vss_prueba")
             conn.close()
 
 
