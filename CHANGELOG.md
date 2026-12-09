@@ -2,6 +2,11 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.31 (2026-12-09)
+- Catálogo de `prevencion-hallazgos-seguridad-calidad`: reglas de sesión que un escáner dinámico puede reportar (`RUNTIME-SESSION-FIXATION`,
+  `RUNTIME-LOGOUT-NOT-INVALIDATING`, `RUNTIME-COOKIE-FLAGS`, `RUNTIME-JWT-UNSIGNED`, `RUNTIME-TOKEN-LONG-LIVED`) con cómo evitarlas, y el
+  marcador `RUNTIME-LOGOUT-NOT-EXERCISED`.
+
 ## 1.0.30 (2026-12-09)
 - La remediación de `session_policy` en la micro-auditoría y la plantilla `templates/session-policy/` remitían a la «sección 1» de
   `rules/common/security.md`; una capa de organización puede numerar distinto. Ahora nombran la sección por su título («Autenticación y sesión»).

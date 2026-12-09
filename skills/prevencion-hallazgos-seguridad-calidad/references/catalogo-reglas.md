@@ -261,6 +261,10 @@ Documenta cada objeto nuevo con `COMMENT ON` en la misma migración (skill `docu
 | `RUNTIME-PII-IN-RESPONSE` | Cada perfil recibe solo sus datos personales: filtrar en el servidor y responder con DTO mínimos | backend-seguridad |
 | `RUNTIME-AUTH-ERRORS` | Renovación del token antes de vencer, un solo reintento, cierre de sesión ordenado | frontend-auth-oidc |
 | `RUNTIME-SERVER-ERRORS`, `WSTG-ERRH-01-API-SERVER-ERROR` | Ninguna pantalla de uso normal provoca un 5xx; entradas inválidas → 4xx | backend-soporte-api |
+| `RUNTIME-SESSION-FIXATION` | Identificador de sesión nuevo al autenticar | backend-seguridad |
+| `RUNTIME-LOGOUT-NOT-INVALIDATING` | Cerrar sesión invalida la sesión en el servidor y revoca los tokens en el proveedor de identidad | frontend-auth-oidc |
+| `RUNTIME-COOKIE-FLAGS` | Cookie de sesión `Secure`, `HttpOnly`, `SameSite=Lax/Strict` | backend-seguridad |
+| `RUNTIME-JWT-UNSIGNED`, `RUNTIME-TOKEN-LONG-LIVED` | Algoritmo de firma fijado; access token de vida corta con `exp` y refresh token con rotación | backend-seguridad |
 | `SMART-TESTS-ACCESS-CONTROL-FAILURE` | Un rol sin permiso no ve ni ejecuta la función (403 en el backend, opción oculta en la UI) | bdd-frontend-playwright |
 | `SMART-TESTS-FORM-INVALID-SUBMITTED` | El formulario no se envía con datos inválidos (validación en cliente y servidor) | generacion-componentes-ts |
 | `SMART-TESTS-FORM-NO-FIELD-ERROR` | Cada campo inválido muestra su mensaje junto al campo | frontend-heuristicas-usabilidad |
@@ -324,6 +328,6 @@ sobre lo ya publicado: no se previenen desde el código; se atienden retirando l
 
 ## 13. Marcadores (no son defectos)
 Indican que un motor corrió o etiquetan una categoría: `CIS-BENCHMARK-AUDIT`, `OS-PATCH-AUDIT`, `TLS-AUDIT`, `DNS-SECURITY-AUDIT`,
-`CMMI-GIT-HISTORY-CHECK`, `SONARQUBE-QUALITY-GATE`, `TRIVY-REPO`, `GITLAB-CONFIG-AUDIT`, `AUTHZ-DAST-NO-CREDS`, `RUNTIME-SESSION-NOT-EXERCISED`,
+`CMMI-GIT-HISTORY-CHECK`, `SONARQUBE-QUALITY-GATE`, `TRIVY-REPO`, `GITLAB-CONFIG-AUDIT`, `AUTHZ-DAST-NO-CREDS`, `RUNTIME-SESSION-NOT-EXERCISED`, `RUNTIME-LOGOUT-NOT-EXERCISED`,
 `STRIDE-SPOOFING`, `STRIDE-REPUDIATION`, `STRIDE-INFO-DISCLOSURE`. Un «0 hallazgos» solo vale donde el motor correspondiente corrió y
 cubre ese lenguaje.
