@@ -96,6 +96,7 @@ class Route:
     authorized: bool
     body: str          # código (sin comentarios) del manejador, para revisar comparaciones y respuestas
     public: bool = False   # declarada pública en el propio código (@PermitAll, @Public()): necesita estar en la lista de rutas públicas
+    annotations: str = ""  # anotaciones/decoradores del método y de su clase (p. ej. @PreAuthorize("hasRole('ADMIN')")) o middleware de Express
 
 
 _AUTH_JAVA = re.compile(r"@(PreAuthorize|PostAuthorize|Secured|RolesAllowed|DenyAll)\b")
@@ -148,7 +149,7 @@ def spring_routes(text: str) -> Iterator[Route]:
         body = code[body_start: match_close(masked, body_start) + 1] if body_start != -1 else ""
         public = bool(_PUBLIC_JAVA.search(member) or (_PUBLIC_JAVA.search(cls[2]) and not _AUTH_JAVA.search(member)))
         yield Route("spring", verb, (base.rstrip("/") + "/" + first_string(args).lstrip("/")).rstrip("/") or "/", _line(text, m.start()),
-                    bool(_AUTH_JAVA.search(member) or _AUTH_JAVA.search(cls[2])) and not public, body, public)
+                    bool(_AUTH_JAVA.search(member) or _AUTH_JAVA.search(cls[2])) and not public, body, public, member + "\n" + cls[2])
 
 
 def nest_routes(text: str, global_guard: bool) -> Iterator[Route]:
@@ -172,7 +173,7 @@ def nest_routes(text: str, global_guard: bool) -> Iterator[Route]:
         public = bool(re.search(r"@Public\s*\(", member + cls[2]))
         authorized = not public and (global_guard or bool(re.search(r"@UseGuards\s*\(", member + cls[2])))
         path = ("/" + base.strip("/") + "/" + first_string(code[m.end():close]).strip("/")).replace("//", "/").rstrip("/") or "/"
-        yield Route("nestjs", m.group(1).upper(), path, _line(text, m.start()), authorized, body, public)
+        yield Route("nestjs", m.group(1).upper(), path, _line(text, m.start()), authorized, body, public, member + "\n" + cls[2])
 
 
 def express_routes(text: str) -> Iterator[Route]:
@@ -193,7 +194,8 @@ def express_routes(text: str) -> Iterator[Route]:
         middleware = args[: handler_at.start()] if handler_at else args
         middleware = middleware.split(",", 1)[1] if "," in middleware else ""
         before = any(pos < m.start() and _AUTH_JS_NAME.search(arg) for pos, arg in uses)
-        yield Route("express", m.group(2).upper(), path, _line(text, m.start()), bool(_AUTH_JS_NAME.search(middleware)) or before, args)
+        yield Route("express", m.group(2).upper(), path, _line(text, m.start()), bool(_AUTH_JS_NAME.search(middleware)) or before, args,
+                    annotations=middleware)
 
 
 @dataclass

@@ -59,12 +59,15 @@ la persona si cambia el alcance) y después el código.
 Antes de que un agente interprete nada, ejecuta los verificadores de las restricciones mandatorias del spec:
 
 ```
-python verifiers/run.py --path . [--only pk_uuid,compose_volumes,audit_triggers,endpoints_auth]
+python verifiers/run.py --path . [--only pk_uuid,compose_volumes,audit_triggers,endpoints_auth,endpoints_function_authz]
 ```
 
 Cada uno responde `CUMPLE`, `NO_CUMPLE` o `NO_EVALUADO` (con su método: `static` o `heuristic`). Un `NO_CUMPLE` es bloqueante; un `NO_EVALUADO` se
 informa tal cual y **no** cuenta como cumplido. Las compuertas de etapa (`.agent/gates/`, `agent/gates.py`) usan estos mismos verificadores y exigen que
 cierre alguien distinto de quien ejecutó la etapa.
+
+Si el proyecto tiene SQL nativo y una base de pruebas con su esquema, valídalo también:
+`python3 scripts/validate_sql_schema.py --dsn "$SQL_SCHEMA_DSN"` (código 1 = columna o tabla inexistente; 2 = NO EVALUADO).
 
 ## Formato de reporte
 

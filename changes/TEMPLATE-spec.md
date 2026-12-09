@@ -43,6 +43,8 @@ escenario (`@RF-01`). El verificador `spec_traceability` lo comprueba; un requis
 - [ ] PKs: UUID v7 (`uuidv7()` en PG 18+) (verificador: `pk_uuid`)
 - [ ] Audit triggers en tablas nuevas con mutaciones (verificador heurístico: `audit_triggers`)
 - [ ] Autenticación en endpoints que modifican datos (verificador heurístico `endpoints_auth`: FastAPI, Spring, NestJS y Express; las rutas públicas a propósito van en `.agent/public-routes.txt`)
+- [ ] Control de función además del de objeto en cada ruta que modifica datos (verificador `endpoints_function_authz`, patrones en `.agent/authz.json`)
+- [ ] SQL nativo validado contra el esquema real (`scripts/validate_sql_schema.py --dsn <base de pruebas>`; sin base es NO EVALUADO)
 - [ ] Fallback local si servicio externo no disponible
 - [ ] Volúmenes de servicios con estado mapeados a `./data/` (verificador: `compose_volumes`)
 

@@ -447,6 +447,114 @@ def endpoints_auth(root: Path, auth_regex: str = None) -> Result:
     return Result("endpoints_auth", NO_CUMPLE if bad else CUMPLE, "heuristic", bad, checked)
 
 
+# ----------------------------------------------------------------------------- endpoints_function_authz
+_MUTATING = ("POST", "PUT", "PATCH", "DELETE", "ANY", "ALL")
+_PY_MUTATING_ROUTE = re.compile(r"^(?P<indent>[ \t]*)@\w+\.(?P<verb>post|put|patch|delete|api_route)\(\s*[\"'](?P<path>[^\"']+)", re.MULTILINE)
+_STRING_LITERAL = re.compile(r'"""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|`(?:\\.|[^`\\])*`')
+
+
+def _without_strings(code: str) -> str:
+    """Blank string literals so a helper name inside a message or a path does not count as a call."""
+    return _STRING_LITERAL.sub('""', code)
+
+
+def _python_mutating_handlers(text: str):
+    """(verb, path, line, decorators+signature, body) of every FastAPI/Starlette-style mutating route, delimited by indentation."""
+    lines = text.splitlines()
+    for m in _PY_MUTATING_ROUTE.finditer(text):
+        first = text.count("\n", 0, m.start())
+        indent = len(m.group("indent").expandtabs())
+        i = first
+        while i < len(lines) and not re.match(r"\s*(?:async\s+)?def\s", lines[i]):
+            i += 1
+        if i == len(lines):
+            continue
+        j = i + 1
+        while j < len(lines) and (not lines[j].strip() or len(lines[j]) - len(lines[j].lstrip()) > indent
+                                  or lines[j].lstrip().startswith(")")):
+            j += 1
+        head_end = i
+        while head_end < j and not re.search(r"\)\s*(?:->[^:]*)?:\s*(?:#.*)?$", lines[head_end]):
+            head_end += 1
+        verb = m.group("verb").upper() if m.group("verb") != "api_route" else "ANY"
+        yield verb, m.group("path"), first + 1, "\n".join(lines[first:head_end + 1]), "\n".join(lines[head_end + 1:j])
+
+
+def _load_authz(root: Path):
+    f = root / ".agent" / "authz.json"
+    if not f.is_file():
+        return None
+    try:
+        cfg = json.loads(f.read_text(encoding="utf-8"))
+        objeto = [re.compile(p) for p in cfg.get("objeto", [])]
+        funcion = [re.compile(p) for p in cfg.get("funcion", [])]
+    except (OSError, ValueError, re.error, TypeError, AttributeError) as exc:
+        raise ValueError(f"{f}: configuración de autorización inválida ({exc})") from exc
+    if not funcion:
+        raise ValueError(f"{f}: 'funcion' debe listar al menos un patrón (cómo se comprueba el rol o permiso en este proyecto)")
+    return objeto, funcion
+
+
+def endpoints_function_authz(root: Path) -> Result:
+    """HEURISTIC (BFLA, OWASP API5:2023): a mutating handler that checks the OBJECT (is this record yours?) must also check the
+    FUNCTION (may your role perform this action?); a handler that checks neither is reported too.
+
+    Each project names its own controls in `.agent/authz.json`:
+        {"objeto": ["verificarAcceso\\w*", "_check_\\w+_access"],          # ownership / tenancy checks
+         "funcion": ["require(Admin|Staff)\\w*", "hasRole|hasAuthority", "nivel_acceso\\s*[<>=]"]}   # role / permission checks
+    Patterns are searched in the handler body (string literals blanked) and in its annotations/decorators, signature included
+    (`Depends(require_admin)`, `@PreAuthorize("hasRole('ADMIN')")`). Without that file the result is NO_EVALUADO: there is no
+    universal naming to guess from. A handler open to any authenticated user on purpose (change your own password) goes in
+    `.agent/authz-exceptions.txt` as `[METHOD] /path  # reason`; routes in `.agent/public-routes.txt` are skipped.
+    Not detected: a wrong role threshold, a check made in a private method the handler calls, URL-level role rules in the
+    security configuration, or a check whose result is ignored. Human review still decides the right role for each action."""
+    from verifiers import stacks
+    try:
+        cfg = _load_authz(root)
+    except ValueError as exc:
+        return Result("endpoints_function_authz", NO_EVALUADO, "heuristic", [str(exc)], 0)
+    if cfg is None:
+        return Result("endpoints_function_authz", NO_EVALUADO, "heuristic",
+                      ["falta .agent/authz.json con los patrones de control de objeto y de función del proyecto"], 0)
+    objeto, funcion = cfg
+    exc_file = root / ".agent" / "authz-exceptions.txt"
+    exceptions = stacks.public_routes(exc_file.read_text(encoding="utf-8", errors="replace")) if exc_file.is_file() else []
+
+    def excepted(method, path):
+        return any((not m or m == method) and rx.match(path) for m, rx in exceptions)
+
+    handlers = []
+    for f in _files(root, (".py",)):
+        rel = str(f.relative_to(root))
+        if _is_test(rel):
+            continue
+        for verb, path, line, head, body in _python_mutating_handlers(f.read_text(encoding="utf-8", errors="replace")):
+            handlers.append((f"{rel}:{line}", verb, path, "fastapi", head, body))
+    for rel, r in _stack_routes(root):
+        if r.method in _MUTATING:
+            handlers.append((f"{rel}:{r.line}", r.method, r.path, r.framework, r.annotations, r.body))
+
+    bad, checked = [], 0
+    for where, verb, path, framework, head, body in handlers:
+        if _declared_public(root, verb, path):
+            continue
+        checked += 1
+        text = _without_strings(body)
+        head_text = head  # annotation arguments are where Spring/NestJS spell the role: keep their strings
+        has_obj = any(p.search(text) for p in objeto)
+        has_fn = any(p.search(text) or p.search(head_text) for p in funcion)
+        if has_fn or excepted(verb, path):
+            continue
+        if has_obj:
+            bad.append(f"{where}: {verb} {path} ({framework}) comprueba el objeto pero no la función (rol o permiso) [OBJETO_SIN_FUNCION]")
+        else:
+            bad.append(f"{where}: {verb} {path} ({framework}) no comprueba ni objeto ni función [SIN_CONTROL]")
+    if checked == 0:
+        return Result("endpoints_function_authz", NO_EVALUADO, "heuristic",
+                      ["no se encontraron rutas mutantes no públicas de FastAPI, Spring, NestJS ni Express"], 0)
+    return Result("endpoints_function_authz", NO_CUMPLE if bad else CUMPLE, "heuristic", bad, checked)
+
+
 # ----------------------------------------------------------------------------- versions_current
 _FRAMEWORK_ROOT = Path(__file__).resolve().parent.parent
 
@@ -1030,7 +1138,8 @@ def pii_classified(root: Path) -> Result:
 
 REGISTRY: Dict[str, Callable[..., Result]] = {"data_dictionary": data_dictionary, "pii_classified": pii_classified,
                                               "pk_uuid": pk_uuid, "compose_volumes": compose_volumes, "audit_triggers": audit_triggers,
-                                              "endpoints_auth": endpoints_auth, "versions_current": versions_current,
+                                              "endpoints_auth": endpoints_auth,
+                                              "endpoints_function_authz": endpoints_function_authz, "versions_current": versions_current,
                                               "dependencies_current": dependencies_current,
                                               "no_stubs": no_stubs, "tests_isolated": tests_isolated, "no_silent_except": no_silent_except,
                                               "webhooks_fail_closed": webhooks_fail_closed,

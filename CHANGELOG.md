@@ -3,6 +3,12 @@
 Bitácora de cambios por versión (el README describe el estado vigente).
 
 ## 1.0.25 (2026-12-09)
+- **Ideas de `referencia/` del aporte 1.0.23 convertidas en herramientas genéricas** (código nuevo a partir de las ideas, no copiado):
+  - Verificador `endpoints_function_authz` (BFLA, OWASP API5:2023): ruta mutante que comprueba el objeto pero no la función (`OBJETO_SIN_FUNCION`) o ninguno (`SIN_CONTROL`), en FastAPI, Spring, NestJS y Express. Los nombres de control los declara el proyecto en `.agent/authz.json`; sin él, NO_EVALUADO. Excepciones con motivo en `.agent/authz-exceptions.txt`. `Route.annotations` lleva las anotaciones del método y de la clase (`@PreAuthorize("hasRole…")` cuenta como control de función).
+  - `scripts/validate_sql_schema.py`: SQL nativo literal (Java/Kotlin `@Query(nativeQuery = true)`, JdbcTemplate, `createNativeQuery`; Python `text()`, `execute()`) validado con `EXPLAIN` en una transacción de solo lectura; una cadena con varias sentencias no se envía nunca (EXPLAIN cubriría solo la primera y el servidor ejecutaría las demás); reporta solo 42703 y 42P01; `--excluir` para código de otra base; sin base o sin sentencias sale con 2 (NO EVALUADO). Probado sobre Centinela contra su base de pruebas: 423 sentencias, 405 válidas, 0 errores de esquema.
+  - `scripts/image_snapshot.sh guardar|restaurar|listar`: `docker save` con SHA-256 e ID de imagen; restaurar comprueba ambos antes de dar por buena la imagen.
+  - Las lecciones 12 y 15, `rules/common/security.md`, `changes/TEMPLATE-spec.md` y `commands/opsx-verify.md` apuntan a las herramientas; `distribute_framework.py` las distribuye. No se adoptó `check-api-contracts.js` (convención de un stack concreto: la vía general es generar los tipos desde OpenAPI).
+  - Pruebas: `test_endpoints_function_authz.py` (5), `test_validate_sql_schema.py` (4 sin base + 2 contra PostgreSQL con `SQL_SCHEMA_TEST_DSN`), `test_image_snapshot.py` (2).
 - **`scripts/quality_gate.py` ya no deja pasar líneas nuevas por cómo git escribe el diff** (revisión de la 1.0.24):
   - Rutas que git cita o marca: con acentos (`core.quotepath`), con espacios (git añade un tabulador tras la ruta) o con comillas/barras (escapes C). Antes esos archivos se saltaban sin aviso.
   - Las líneas se cuentan por la cabecera `@@` de cada hunk: una línea agregada que empieza con `++ `, `+++ ` o `@@` es contenido y ya no hace que se ignore el resto del archivo.

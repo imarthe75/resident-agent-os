@@ -23,7 +23,7 @@ from pathlib import Path
 SOURCE_DEFAULT = Path(__file__).resolve().parent.parent
 ITEMS = [".agent", "agents", "rules", "skills", "contexts", "hooks", "verifiers", "prompts", "commands", "templates",
          "scripts/hooks", "scripts/codebase-map.js", "scripts/ponytail_audit.py", "scripts/check_thresholds.py",
-         "scripts/fleet_status.py", "scripts/quality_gate.py", "docs/HEURISTICAS_MASTER_GUIDE.md", "docs/GUIA_POR_ROL.md",
+         "scripts/fleet_status.py", "scripts/quality_gate.py", "scripts/validate_sql_schema.py", "scripts/image_snapshot.sh", "docs/HEURISTICAS_MASTER_GUIDE.md", "docs/GUIA_POR_ROL.md",
          "docs/resident_agent_genesis.md", "sql/auditoria_estandar_completo.sql", "sql/AUDITORIA_LEEME.md", "VERSION"]
 PROJECT_SPECIFIC = {
     ".agent/CONTEXT.md", ".agent/MAP.md", ".agent/STATE.md", ".agent/SPECS.md",
