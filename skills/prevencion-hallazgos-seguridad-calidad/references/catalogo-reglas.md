@@ -265,6 +265,11 @@ Documenta cada objeto nuevo con `COMMENT ON` en la misma migración (skill `docu
 | `RUNTIME-LOGOUT-NOT-INVALIDATING` | Cerrar sesión invalida la sesión en el servidor y revoca los tokens en el proveedor de identidad | frontend-auth-oidc |
 | `RUNTIME-COOKIE-FLAGS` | Cookie de sesión `Secure`, `HttpOnly`, `SameSite=Lax/Strict` | backend-seguridad |
 | `RUNTIME-JWT-UNSIGNED`, `RUNTIME-TOKEN-LONG-LIVED` | Algoritmo de firma fijado; access token de vida corta con `exp` y refresh token con rotación | backend-seguridad |
+| `RUNTIME-SESSION-IDLE-NOT-ENFORCED` | El servidor vence la sesión tras el límite de inactividad de la política (AAL2: 30-60 min), no solo el navegador | backend-seguridad |
+| `IDP-NO-PASSWORD-POLICY`, `IDP-PASSWORD-TOO-SHORT`, `IDP-PASSWORD-SHORT-WITHOUT-MFA`, `IDP-PASSWORD-NO-BREACH-CHECK`, `IDP-PASSWORD-COMPOSITION-RULES` | Política de contraseñas en el proveedor de identidad: 15 caracteres si es el único factor y 8 con MFA, revisión contra contraseñas filtradas, sin cuotas de composición | Configuración del proveedor de identidad (regla «Autenticación y sesión») |
+| `IDP-NO-BRUTE-FORCE-PROTECTION` | Bloqueo y espera progresiva ante intentos fallidos en el flujo de autenticación | Configuración del proveedor de identidad |
+| `IDP-NO-MFA-STAGE`, `IDP-FLOW-WITHOUT-MFA`, `IDP-NO-PHISHING-RESISTANT-MFA`, `IDP-MFA-SMS-ONLY` | Segundo factor en cada flujo de autenticación, con WebAuthn/passkeys y TOTP; SMS solo de respaldo | Configuración del proveedor de identidad |
+| `IDP-SESSION-TOO-LONG`, `IDP-ACCESS-TOKEN-LONG-LIVED`, `IDP-REFRESH-TOKEN-LONG-LIVED` | Duración de sesión y vigencia de tokens del proveedor dentro de la política de sesión | Configuración del proveedor de identidad |
 | `SMART-TESTS-ACCESS-CONTROL-FAILURE` | Un rol sin permiso no ve ni ejecuta la función (403 en el backend, opción oculta en la UI) | bdd-frontend-playwright |
 | `SMART-TESTS-FORM-INVALID-SUBMITTED` | El formulario no se envía con datos inválidos (validación en cliente y servidor) | generacion-componentes-ts |
 | `SMART-TESTS-FORM-NO-FIELD-ERROR` | Cada campo inválido muestra su mensaje junto al campo | frontend-heuristicas-usabilidad |
@@ -328,6 +333,6 @@ sobre lo ya publicado: no se previenen desde el código; se atienden retirando l
 
 ## 13. Marcadores (no son defectos)
 Indican que un motor corrió o etiquetan una categoría: `CIS-BENCHMARK-AUDIT`, `OS-PATCH-AUDIT`, `TLS-AUDIT`, `DNS-SECURITY-AUDIT`,
-`CMMI-GIT-HISTORY-CHECK`, `SONARQUBE-QUALITY-GATE`, `TRIVY-REPO`, `GITLAB-CONFIG-AUDIT`, `AUTHZ-DAST-NO-CREDS`, `RUNTIME-SESSION-NOT-EXERCISED`, `RUNTIME-LOGOUT-NOT-EXERCISED`,
+`CMMI-GIT-HISTORY-CHECK`, `SONARQUBE-QUALITY-GATE`, `TRIVY-REPO`, `GITLAB-CONFIG-AUDIT`, `AUTHZ-DAST-NO-CREDS`, `RUNTIME-SESSION-NOT-EXERCISED`, `RUNTIME-LOGOUT-NOT-EXERCISED`, `IDP-CONFIG-AUDIT`,
 `STRIDE-SPOOFING`, `STRIDE-REPUDIATION`, `STRIDE-INFO-DISCLOSURE`. Un «0 hallazgos» solo vale donde el motor correspondiente corrió y
 cubre ese lenguaje.

@@ -2,6 +2,11 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.32 (2026-12-09)
+- Catálogo de `prevencion-hallazgos-seguridad-calidad`: `RUNTIME-SESSION-IDLE-NOT-ENFORCED` (la sesión sigue viva tras el límite de
+  inactividad) y las reglas `IDP-*` de la configuración del proveedor de identidad (contraseñas, bloqueo por intentos, MFA, duración de
+  sesión y de tokens), con el marcador `IDP-CONFIG-AUDIT`.
+
 ## 1.0.31 (2026-12-09)
 - Catálogo de `prevencion-hallazgos-seguridad-calidad`: reglas de sesión que un escáner dinámico puede reportar (`RUNTIME-SESSION-FIXATION`,
   `RUNTIME-LOGOUT-NOT-INVALIDATING`, `RUNTIME-COOKIE-FLAGS`, `RUNTIME-JWT-UNSIGNED`, `RUNTIME-TOKEN-LONG-LIVED`) con cómo evitarlas, y el
