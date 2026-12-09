@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC_DIRS = ("skills", "rules", "agents", "contexts", "commands", "docs")
-HISTORY = {"CHANGELOG.md", "FINAL_SUMMARY.md"}
+HISTORY = {"CHANGELOG.md"}
 SOURCE_SUFFIXES = {".py", ".js", ".ts", ".tsx", ".yml", ".yaml", ".sh", ".json", ".mjs"}
 SKIP_PARTS = {"node_modules", ".git", ".next", "__pycache__"}
 

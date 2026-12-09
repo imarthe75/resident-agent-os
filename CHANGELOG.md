@@ -2,6 +2,23 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.27 (2026-12-09)
+- **Documentación al día con el estado vigente:**
+  - `README.md`: el título era el nombre original del proyecto; el árbol del repositorio era el de la primera versión (no tenía `agent/`,
+    `verifiers/`, `resident-ui/` ni `templates/`). Ahora describe el repositorio actual. La instalación rápida apuntaba a
+    `sql/auditoria.sql`, que ya no existe: ahora usa `sql/auditoria_estandar_completo.sql` con diagnóstico previo. La tabla de componentes
+    lista los 14 subcomandos de `ros` y las 11 herramientas del servidor MCP.
+  - Se retiraron `FINAL_SUMMARY.md`, `INDEX.md` y `README_GITHUB.md`: eran fotos de la 1.0.0 (PostgreSQL 18, Valkey 8, 12 verificadores,
+    7 herramientas MCP) que repetían el README con datos viejos.
+  - `GITHUB_SETUP.md` pasa a `docs/PUBLICAR_VERSION.md`: lista de comprobación vigente, búsqueda de nombres prohibidos y qué hacer si un
+    nombre llega al historial publicado (reescritura y, en GitHub, recrear el repositorio).
+  - `ARCHITECTURE.md` usaba servicios de Docker que no existen (`postgres`, `valkey`): ahora `agent-db` y `agent-cache`. El manual y
+    `ARCHITECTURE.md` dicen PostgreSQL 19 y Valkey 9, como `docker-compose.yml`.
+  - Documentos y comentarios sin nombres de organizaciones ni de productos: el estándar CMMI y el ADR-0003 hablan de «la organización»; la
+    vista `/audit` es «Auditoría Local» (`ros audit`) y el escáner de preflight se nombra por `PREFLIGHT_URL`.
+- **Historial de git reescrito** (desde la 1.0.26): ningún commit ni etiqueta lleva nombres de organizaciones o clientes, dominios, IP
+  internas ni correos. Las etiquetas publicadas antes de esa fecha cambiaron de commit.
+
 ## 1.0.26 (2026-12-09)
 - **Micro-auditoría completa con solo ROS, sin nombres de ninguna organización:**
   - `scripts/micro_audit.py`: `evaluate_methodology_standards` sustituye al evaluador que solo corría con un kit concreto instalado. Las mismas comprobaciones corren siempre con textos genéricos (metodología de `skills/metodologia-entrega`, prefijo `ROS-`, pilar `metodologia`): requerimientos de 6 campos y criterios subjetivos, QA, WCAG, auditoría SQL, autorización, reglas instaladas y cierre de etapa.

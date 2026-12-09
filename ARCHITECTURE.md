@@ -467,11 +467,12 @@ TOKEN_WARN_THRESHOLD=40000
 # Python 3.12+
 python3 --version
 
-# PostgreSQL 18 + pgvector
-docker compose up -d postgres valkey
+# PostgreSQL 19 + pgvector y Valkey 9 (servicios agent-db y agent-cache)
+docker compose up -d agent-db agent-cache
 
 # Apply schema
-docker compose exec postgres psql -U admin -d db_resident_knowledge -f sql/agent_memory.sql
+# El esquema se aplica solo en el primer arranque; para aplicarlo a mano:
+docker compose exec agent-db psql -U admin -d db_resident_knowledge -f /docker-entrypoint-initdb.d/10-agent_memory.sql
 
 # Install deps
 pip install -r requirements.txt
@@ -575,13 +576,13 @@ assert state["test"] == "data"
 
 ### "PostgreSQL schema not ready"
 ```bash
-docker compose exec postgres psql -U admin -d db_resident_knowledge -f sql/agent_memory.sql
+docker compose exec agent-db psql -U admin -d db_resident_knowledge -f /docker-entrypoint-initdb.d/10-agent_memory.sql
 ```
 
 ### "Valkey unavailable"
 ```bash
-docker compose ps valkey
-docker compose restart valkey
+docker compose ps agent-cache
+docker compose restart agent-cache
 ```
 
 ### "Skill exceeded ECC limit"
@@ -599,3 +600,5 @@ docker compose restart valkey
 - **SPECS.md** — Active spec contracts
 - **SYSTEM_PROMPT.md** — Full cognitive prompt (v3)
 - **RESIDENT_AGENT_OS_QUICKSTART.md** — Usage guide with examples
+- **docs/MANUAL_INSTALACION_Y_USO.md** — Instalación, prompts por asistente y `resident-ui`
+- **README.md** — Inventario de componentes (tabla «Componentes»)

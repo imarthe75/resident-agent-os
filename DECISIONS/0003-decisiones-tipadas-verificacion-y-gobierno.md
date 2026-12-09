@@ -18,7 +18,7 @@
 | 10 | `docs/starters/AuraAudit` (ELIMINADO después, ver «Limpieza del repositorio») | Copia divergente del bucle del agente (544 líneas) con su propio escáner, duplicando lo que hace un escáner de vulnerabilidades dedicado. |
 
 ## Alcance (instrucción del dueño, 2026-10-13)
-Este framework es **genérico**: sirve a los proyectos de Setag y puede usarse también en otras organizaciones (sin acoplarse a ninguna), pero **no se generaliza hacia ninguna** en particular. Solo se toman ideas de fuera (jev-demo y afines, una metodología organizacional de referencia, un detector de vulnerabilidades en producción) y se implementan aquí de forma neutral:
+Este framework es **genérico**: sirve a los proyectos de la organización que lo mantiene y puede usarse también en otras organizaciones (sin acoplarse a ninguna), pero **no se generaliza hacia ninguna** en particular. Solo se toman ideas de fuera (jev-demo y afines, una metodología organizacional de referencia, un detector de vulnerabilidades en producción) y se implementan aquí de forma neutral:
 - Nada se acopla a un cliente, dominio, ruta o herramienta concretos. Todo lo que apunte a un servicio externo (un escáner de vulnerabilidades, un modelo de decisión) es **configuración opcional** (variables de entorno) y el framework funciona igual sin él.
 - Las restricciones específicas de una organización ya presentes en plantillas existentes (`changes/TEMPLATE-spec.md`, `MAP.md`) no se amplían ni se copian a código nuevo; los verificadores nuevos reciben sus parámetros por configuración.
 
@@ -70,7 +70,7 @@ Suite: `python -m pytest tests -q` → **100 pruebas, todas pasan** (la caché s
 | D1 memoria sin embeddings inventados | HECHO (validación) | `tests/test_memory_validation.py`. El camino de PostgreSQL + pgvector **NO se ejecutó**: no hay imagen pgvector disponible aquí. |
 | D1 motor de heurísticas | HECHO | validación al cargar, guardas fallan cerradas, `rule_error:<id>` visible; `tests/test_heuristic_engine.py`. |
 | D1 contrato de spec | HECHO | `agent/specs.py`; `tests/test_specs_gate.py`. |
-| D1 `distribute_framework.py` (rutas por argumento, VERSION, manifiesto, `--check`, `--dry-run`) | HECHO | `tests/test_distribute_framework.py` sobre directorios reales. No se ejecutó contra los repositorios reales de Setag. |
+| D1 `distribute_framework.py` (rutas por argumento, VERSION, manifiesto, `--check`, `--dry-run`) | HECHO | `tests/test_distribute_framework.py` sobre directorios reales. No se ejecutó contra los repositorios reales de la organización. |
 | D2 hooks en formato Claude Code | PARCIAL | JSON válido y `post-edit.js` probado con Node 26 (exit 0 / 2 / 0 para archivo inexistente). **No se verificó que Claude Code ejecute estos hooks**; el hook de Python (`py_compile`) no se probó (la imagen de Node no trae Python). |
 | D3 decisiones tipadas | HECHO con límite | `tests/test_decisions.py`: validación estricta, umbrales y las dos clases de *backend* contra un servidor HTTP **local que reproduce el formato** (no contra un modelo real). Ningún backend real se instaló ni probó. |
 | D4 verificadores | HECHO | `tests/test_verifiers.py`. Ejecutados sobre este mismo repositorio dieron hallazgos reales: `compose_volumes` NO_CUMPLE en tres servicios de `services/plane` (redis, rabbitmq, minio sin ruta `./data`) y `audit_triggers` NO_CUMPLE en `agent_memory`/`lessons`. No se corrigieron: son decisiones del dueño. `endpoints_auth` y `audit_triggers` son heurísticos y lo declaran. |
@@ -89,13 +89,13 @@ Suite: `python -m pytest tests -q` → **100 pruebas, todas pasan** (la caché s
 - `docker-compose.yml` usa `chrislusf/seaweedfs:latest` (imagen sin versión fija): fuera de este cambio.
 
 ## Limpieza del repositorio (2026-10-13, por indicación del dueño)
-Este framework es genérico (proyectos de Setag; reutilizable por otras organizaciones) y no debe cargar con material de otros productos ni de una organización concreta. Se retiró del árbol actual (el historial de git conserva todo):
+Este framework es genérico (proyectos de la organización que lo mantiene; reutilizable por otras organizaciones) y no debe cargar con material de otros productos ni de una organización concreta. Se retiró del árbol actual (el historial de git conserva todo):
 - los punteros a otros productos y los documentos `CA-*` de otra organización;
 - `docs/starters/` completo (punteros a starters, reportes de auditoría, `AuraAudit`, `.rar`) y `scripts/audit_starters.py` con su prueba;
 - `services/` (despliegues de herramientas satélite), `nginx/` (configuración y certificados autofirmados de dominios internos de otra organización), los scripts y notas de integración con un proveedor de identidad concreto, `setup.sh`, `db_setup.sql` (contenía una **contraseña literal**: sigue en el historial de git; rotarla si alguna vez fue real), `.claudecode.json` (rutas fijas de un servidor), el informe de un producto ajeno y el manual técnico de ese producto;
 - las skills de `docs/skills/` ligadas a la marca/arquitectura de otra organización (`theming-architecture`, `auth-architecture`, `generacion-estilos`, `generacion-componentes-react`, `generacion-servicios-fastapi`).
 Se reescribieron para este entorno: `docs/ESTANDAR_CMMI_UNIVERSAL.md` (ya sin el diagnóstico de un producto ajeno ni el mandato de otra organización), los ejemplos de `docs/HEURISTICAS_MASTER_GUIDE.md`, la plantilla `.agent/CONTEXT.md|MAP.md|STATE.md`, `docker-compose.yml` (Valkey + PostgreSQL/pgvector + panel, sin servicios de otros), rutas absolutas de enlaces → relativas, y el encabezado de `sql/auditoria.sql`.
-**No se inventaron convenciones de Setag**: donde un estándar dependía de decisiones propias (paleta, tema, identidad), se dejó «lo que defina el proyecto».
+**No se inventaron convenciones de la organización**: donde un estándar dependía de decisiones propias (paleta, tema, identidad), se dejó «lo que defina el proyecto».
 Decisión del dueño (2026-10-14): las skills restantes de `docs/skills/` (Angular, PrimeNG, servicios, DTOs, pruebas) **se conservan** porque son útiles; solo debían quedar sin menciones a otra organización, y no las tienen.
 
 ## D9 · Versiones vigentes al generar un proyecto (añadido 2026-10-13, ampliado 2026-10-14)

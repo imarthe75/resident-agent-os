@@ -1,6 +1,9 @@
-# Resident Agent Framework
+# Resident Agent OS
 
-Framework de referencia para inicializar un **Agente Residente Soberano** con memoria local multinivel, heurísticas cognitivas y workflows de desarrollo estructurado.
+Sistema de trabajo para agentes de IA, local y **agnóstico de proveedor y de asistente** (Claude Code, Gemini CLI, Antigravity, Codex,
+Cursor, Copilot, OpenCode u otros): reglas, skills, subagentes, verificadores mecánicos, compuerta de calidad, micro-auditoría, CLI `ros`,
+servidor MCP local, memoria entre sesiones y el panel `resident-ui`. Es genérico: no lleva datos de ninguna organización; una organización
+pone lo suyo en una capa encima (ver «Capas de organización»).
 
 > **Atribución:** Este proyecto integra y adapta las mejores prácticas de [affaan-m/ECC](https://github.com/affaan-m/ECC), [obra/superpowers](https://github.com/obra/superpowers), [Fission-AI/OpenSpec](https://github.com/Fission-AI/OpenSpec) y [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) — todos bajo Licencia MIT. También toma ideas (no código) de [JayPokale/Chisle](https://github.com/JayPokale/Chisle) (MIT) y [JuliusBrussee/caveman](https://github.com/JuliusBrussee/caveman) (Apache-2.0): recorte de salidas de herramientas, dieta de contexto y método de depuración/verificación. La implementación es propia.
 
@@ -21,110 +24,39 @@ Un **Agente Residente** es un agente de IA que:
 ## Estructura del repositorio
 
 ```
-resident-agent-framework/
-├── .agent/                     # Estado cognitivo del agente (por sesión)
-│   ├── AGENT.md                # Leyes operacionales del agente
-│   ├── CONTEXT.md              # Propósito del proyecto
-│   ├── HEURISTICS.md           # Heurísticas cognitivas (Nielsen + Sweller)
-│   ├── MAP.md                  # Mapa de puertos y directorios
-│   ├── RULES.md                # Reglas de flujo y hooks
-│   ├── SPECS.md                # Especificaciones activas (capa OpenSpec)
-│   ├── STATE.md                # Bitácora de sesión (Rito de Inicio/Cierre)
-│   └── SYSTEM_PROMPT.md        # Prompt cognitivo del sistema v3
-│
-├── agents/                     # Personas de sub-agentes
-│   ├── architect.md
-│   ├── code-reviewer.md
-│   ├── debugger.md             # Causa raíz + prueba de regresión
-│   ├── planner.md
-│   └── security-reviewer.md
-│
-├── changes/                    # Workflow OpenSpec (cambios activos e histórico)
-│   ├── README.md               # Cómo usar el workflow
-│   ├── TEMPLATE-proposal.md    # Plantilla de proposal
-│   ├── TEMPLATE-spec.md        # Plantilla de spec
-│   ├── TEMPLATE-tasks.md       # Plantilla de tasks
-│   └── archive/                # Cambios completados
-│
-├── commands/                   # Slash commands del agente
-│   ├── plan.md                 # /plan — diseño sin código
-│   ├── quality-gate.md         # /quality-gate — gate de calidad
-│   ├── opsx-propose.md         # /opsx-propose — iniciar cambio formal
-│   ├── opsx-apply.md           # /opsx-apply — ejecutar tareas
-│   ├── opsx-archive.md         # /opsx-archive — cerrar cambio
-│   ├── opsx-verify.md          # /opsx-verify — validar vs spec
-│   ├── ponytail-review.md      # /ponytail-review — auditar diff
-│   ├── ponytail-audit.md       # /ponytail-audit — escanear repo
-│   ├── ponytail-debt.md        # /ponytail-debt — ledger de deuda
-│   ├── team.md                 # /team — orquestar subagentes
-│   ├── review.md               # /review — revisión de código (solo lectura)
-│   ├── audit.md                # /audit — revisión de seguridad (solo lectura)
-│   └── debug.md                # /debug — depuración con prueba de regresión
-│
-├── contexts/                   # Cargadores de contexto
-│   ├── dev.md                  # Contexto de desarrollo
-│   ├── orquestacion.md         # Agente principal que reparte en subagentes
-│   ├── research.md             # Contexto de investigación
-│   └── review.md               # Contexto de revisión
-│
-├── DECISIONS/                  # ADRs (Architecture Decision Records)
-│   ├── 0001-genesis-architecture.md
-│   └── 0002-heuristics-mandate.md
-│
-├── docs/                       # Documentación del framework
-│   ├── resident_agent_genesis.md     # Manual maestro de operaciones
-│   ├── HEURISTICAS_MASTER_GUIDE.md   # Fundamento de heurísticas
-│   ├── guia-de-estilo-sql.md         # Estándares SQL corporativos
-│   ├── instalacion-postgresql.md     # Guía PostgreSQL 18
-│   └── instalacion-pgpool.md         # Guía PgPool
-│
-├── hooks/                      # Automatizaciones del harness
-│   └── hooks.json
-│
-├── memory/                     # Módulos de memoria (Python)
-│   ├── agent_state.py          # Estado del agente
-│   ├── long_term_memory.py     # Persistencia en PostgreSQL + pgvector
-│   └── semantic_cache.py       # Caché semántica en Valkey
-│
-├── resident-ui/                # UI de monitoreo (Next.js)
-│
-├── rules/                      # Reglas de código por lenguaje
-│   ├── common/
-│   │   ├── coding-style.md
-│   │   ├── database-style.md
-│   │   ├── context-diet.md     # Leer menos al contexto
-│   │   ├── privacidad-y-herramientas.md  # Asistentes aprobados; nada de terceros sin autorización
-│   │   ├── efficiency.md       # Escalera de eficiencia (7 peldaños)
-│   │   ├── git-workflow.md
-│   │   ├── security.md
-│   │   └── testing.md
-│   ├── python/rules.md
-│   └── typescript/rules.md
-│
-├── templates/                  # lefthook + gitleaks + commitlint, renovate.json (ADR-0004)
-├── scripts/
-│   ├── codebase-map.js         # Mapa de lo que ya existe (hook SessionStart)
-│   ├── ponytail_audit.py       # Medición de /ponytail-audit (vulture, deptry, knip, jscpd, scc)
-│   ├── hooks/compress-output.js # Recorta salidas largas de Bash (hook PostToolUse)
-│   └── distribute_framework.py # Distribuye el framework a otros proyectos
-│
-├── skills/                     # Skills del agente Claude Code
-│   ├── blueprint/              # Generación de blueprints
-│   ├── database-liquibase-postgresql/
-│   ├── postgres-audit/         # Setup de audit triggers
-│   ├── systematic-debugging/   # Debugging de 4 fases (Superpowers)
-│   ├── test-driven-development/ # TDD RED-GREEN-REFACTOR (Superpowers)
-│   ├── using-git-worktrees/    # Desarrollo aislado (Superpowers)
-│   ├── verification-before-completion/ # No "listo" sin evidencia (Superpowers)
-│   └── writing-plans/          # Planes sin ambigüedad (Superpowers)
-│
-├── sql/
-│   └── auditoria.sql           # Setup de audit trail (schema + triggers)
-│
-├── docker-compose.yml          # Stack: PostgreSQL 18 + pgvector + Valkey
-├── .gitignore
-└── README.md
+resident-agent-os/
+├── INSTALAR.md                 # Instalación guiada por el agente; instala AGENTS.md y CLAUDE.md desde
+│                               # skills/estandares-desarrollo/templates/
+├── VERSION                     # Versión vigente (igual en pyproject.toml y agent/version.py)
+├── .agent/                     # Estado y políticas: STATE.md, PROFILE.json, thresholds.json, path-rules.json,
+│                               # model-routing.json, versions-policy.json, decisions.json, gates/
+├── agent/                      # Runtime: CLI `ros`, servidor MCP, proxy MCP, revisión determinista, telemetría,
+│                               # ruteo de modelos, compuertas y validación humana
+├── agents/                     # 7 subagentes canónicos (revisores de código, seguridad y adversario, depurador,
+│                               # arquitecto, planificador, propósito general)
+├── commands/                   # /plan, /team, /review, /audit, /debug, /adversarial, /demo, /new-project,
+│                               # /quality-gate, /opsx-*, /ponytail-*
+├── contexts/                   # Modos de trabajo: dev, review, research, orquestacion
+├── changes/                    # Flujo de especificación (propuesta, spec EARS, tareas) y archivo de cambios
+├── DECISIONS/                  # ADR 0001–0009
+├── docs/                       # Manual de instalación y uso, guía por rol, prácticas, CMMI, guías SQL y PostgreSQL
+├── evals/                      # Conjuntos de evaluación de skills
+├── hooks/                      # hooks.json (formato genérico); Claude Code usa .claude/settings.json
+├── memory/                     # Caché en Valkey y memoria larga en PostgreSQL + pgvector, por project_id
+├── prompts/                    # Biblioteca de prompts versionada
+├── resident-ui/                # Panel Next.js: tablero, flota, memoria, specs, auditoría, compuertas, roles…
+├── rules/                      # Reglas comunes y por lenguaje (Java, Angular, TypeScript, Python, PostgreSQL)
+├── scripts/                    # Compuerta de calidad, micro-auditoría, versiones vigentes, SQL contra el esquema,
+│                               # respaldo de imágenes, distribución, flota, hooks (scripts/hooks/)
+├── skills/                     # 54 skills en formato Agent Skills (índice en skills/README.md)
+├── sql/                        # Esquema de memoria (agent_memory.sql) e instalador de auditoría (auditoria_estandar_completo.sql)
+├── templates/                  # Hooks de git, CI, MCP, Gemini CLI, compuerta de calidad, perfil de micro-auditoría, sandbox, Renovate
+├── tests/                      # Pruebas de Python y de Node
+├── verifiers/                  # 16 verificadores mecánicos (CUMPLE / NO_CUMPLE / NO_EVALUADO)
+└── docker-compose.yml          # Hub local: PostgreSQL 19 + pgvector, Valkey 9 y resident-ui (puertos solo en 127.0.0.1)
 ```
+
+Inventario completo con qué hace cada pieza: tabla «Componentes», más abajo.
 
 ---
 
@@ -132,22 +64,26 @@ resident-agent-framework/
 
 ### Requisitos
 
-- Docker & Docker Compose
-- Python 3.12+
-- `pip install -r requirements.txt` (redis, psycopg2, numpy, pydantic, pyyaml…)
+- Python 3.12+ y `pip install -e .` (instala el comando `ros`; sin instalar, `python -m agent`)
+- Node.js para los hooks y `resident-ui`
+- Docker y Docker Compose, solo si vas a levantar el Hub local (memoria y panel)
 
-### 1. Levantar infraestructura soberana
+### 1. Levantar el Hub local (opcional)
 
 ```bash
 echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" >> .env     # obligatoria; .env está en .gitignore
-docker compose up -d
+docker compose up -d agent-cache agent-db resident-ui
 # Crea ./data/postgres y ./data/valkey (persistentes, en .gitignore) y aplica sql/agent_memory.sql en el primer arranque
+ros doctor                                                    # requisitos, hooks, verificadores y conexiones
 ```
 
-### 2. Inicializar el audit trail
+### 2. Auditoría de base de datos en tus proyectos (opcional)
+
+El instalador diagnostica antes de cambiar nada; requisitos y opciones en `sql/AUDITORIA_LEEME.md`:
 
 ```bash
-psql -U admin -d db_resident_knowledge -h localhost < sql/auditoria.sql
+psql -d <base> -v ON_ERROR_STOP=1 -v solo_diagnostico=si -f sql/auditoria_estandar_completo.sql   # primero, solo diagnóstico
+psql -d <base> -v ON_ERROR_STOP=1 -f sql/auditoria_estandar_completo.sql
 ```
 
 ### 3. Leer el estado del agente (Rito de Inicio)
@@ -191,7 +127,7 @@ if not response:
     cache.set(query_text, query_embedding, response)
 
 # Persistencia de lecciones
-db_mem.store_lesson("Usar uuid7() en PG18+ para PKs", embedding)
+db_mem.store_lesson("Usar uuidv7() en PostgreSQL 18+ para PKs", embedding)
 lessons = db_mem.search_lessons(query_embedding, limit=3)
 ```
 
@@ -314,8 +250,8 @@ Al terminar cada sesión:
 | SQL nativo contra el esquema real | extrae el SQL literal de Java/Kotlin/Python y PostgreSQL decide con `EXPLAIN` (solo lectura, sin ejecutar) si sus columnas y tablas existen; sin base declara NO EVALUADO | `scripts/validate_sql_schema.py` |
 | Respaldo de imágenes antes de reconstruir | `docker save` con SHA-256 e ID de imagen; restaurar comprueba ambos (una etiqueta local no es respaldo) | `scripts/image_snapshot.sh` |
 | Monitor de flota | agrega deriva del framework, verificadores, dependencias y telemetría/ahorro de hooks en múltiples repositorios (`data/fleet-status.json`) | `scripts/fleet_status.py` |
-| CLI unificado `ros` + multi-host | `ros doctor \| init-host \| verify \| thresholds \| fleet \| review-prepare \| relocate \| memory \| mcp` para cualquier asistente de IA | `agent/cli.py`, `pyproject.toml`, `templates/mcp/` |
-| Servidor MCP local | JSON-RPC stdio sin SDK externo (`ros_doctor`, `ros_verify`, `ros_review_prepare`, `ros_relocate_finding`, `ros_check_thresholds`, `ros_fleet_status`, `ros_memory_status`) con compresión y *spill* privado `0600` | `agent/mcp_server.py` |
+| CLI unificado `ros` + multi-host | `ros doctor \| init-host \| sync-hosts \| route \| verify \| audit \| thresholds \| fleet \| review-prepare \| review-session \| relocate \| memory \| mcp \| mcp-proxy` para cualquier asistente de IA | `agent/cli.py`, `pyproject.toml`, `templates/mcp/` |
+| Servidor MCP local | JSON-RPC stdio sin SDK externo, 11 herramientas (`ros_doctor`, `ros_verify`, `ros_review_prepare`, `ros_review_session`, `ros_relocate_finding`, `ros_check_thresholds`, `ros_fleet_status`, `ros_memory_status`, `ros_remember`, `ros_recall`, `ros_resolve_model`) con compresión y *spill* privado `0600` | `agent/mcp_server.py` |
 | Revisión determinista y reglas por ruta | selección exacta de cambios Git, exclusión de secretos/binarios, *smart bundling*, `.agent/path-rules.json` y reubicación de líneas contra el archivo real | `agent/review_prepare.py`, `.agent/path-rules.json` |
 | Filtros por comando en hooks | compacta ruido de `git`, `pytest`, `node --test`, `jest`/`vitest`, `mvn`/`gradle`, `npm`/`pip`/`docker` y `grep`/`rg` preservando errores y resúmenes | `scripts/hooks/command-filters.js`, `scripts/hooks/compress-output.js` |
 | Observabilidad desde el diseño | cada requisito con la señal que lo demuestra en producción; health check, id de correlación y logs estructurados | `rules/common/observability.md`, `changes/TEMPLATE-spec.md` |
@@ -361,7 +297,7 @@ Al terminar cada sesión:
 | Manuales de usuario | reglas de negocio contrastadas contra el código con evidencia archivo:línea, capturas reproducibles con Playwright y `.docx` determinista con hoja de validación; la identidad de la organización se configura en un archivo | `skills/manuales-usuario/` |
 | Guía por rol | instalación y uso para desarrolladores, líderes de proyecto/PM, testers/QA y seguridad | `docs/GUIA_POR_ROL.md` |
 
-El historial por versión está en `CHANGELOG.md`.
+El historial por versión está en `CHANGELOG.md`; cómo publicar una versión, en `docs/PUBLICAR_VERSION.md`.
 
 Pruebas: `python -m pytest tests -q`. Las 6 pruebas de la caché solo corren si nombras un Valkey **de pruebas** en `ROS_TEST_VALKEY_HOST` (usan la base 15 y borran solo lo suyo); sin esa variable se saltan y lo dicen. Nunca apuntes esa variable a un servicio real. Para correrlas sin red ni variables heredadas: `scripts/sandboxed-tests.sh` (requiere `srt`, bubblewrap y socat; ver ADR-0004 C1). Regresión de skills con un modelo gratuito: `node scripts/eval-skills.js --base origin/main` (ver ADR-0004 C2).
 Qué NO está verificado: ver «Estado de implementación» en `DECISIONS/0003-decisiones-tipadas-verificacion-y-gobierno.md`.

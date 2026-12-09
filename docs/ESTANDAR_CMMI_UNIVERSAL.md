@@ -1,14 +1,14 @@
-# Estándar Universal de Prácticas CMMI — Setag
+# Estándar Universal de Prácticas CMMI
 
 **Alcance: universal / multi-proyecto.** Igual que `skills/auditoria-codigo/references/estandar-maestro.md` (seguridad), este documento es portable: aplica a cualquier
-proyecto de Setag, sin importar el stack. Se copia tal cual a cada repositorio o se referencia desde su `CLAUDE.md`/`AGENTS.md`.
+proyecto de la organización, sin importar el stack. Se copia tal cual a cada repositorio o se referencia desde su `CLAUDE.md`/`AGENTS.md`.
 
 **Alcance del documento:** traduce las áreas de proceso de los niveles de madurez 2 a 5 en prácticas concretas y verificables con las herramientas que
 los equipos ya usan (git, revisión de código, documentación colocalizada, auditorías de seguridad). **No sustituye** una evaluación formal SCAMPI por
 evaluadores certificados, que es lo único que otorga un nivel de madurez; una certificación formal es una decisión organizacional aparte, con costo y
 tiempo propios.
 
-**Nomenclatura:** las siglas de abajo (REQM, PP/PMC, CM, PPQA…) son las áreas de proceso clásicas. Si Setag decide evaluarse contra el modelo vigente de
+**Nomenclatura:** las siglas de abajo (REQM, PP/PMC, CM, PPQA…) son las áreas de proceso clásicas. Si la organización decide evaluarse contra el modelo vigente de
 ISACA (CMMI V3.0), las áreas de práctica tienen otros nombres y otra agrupación: antes de usar este documento como evidencia de una evaluación, hay que
 mapearlo a ese modelo; aquí no se hace ese mapeo.
 

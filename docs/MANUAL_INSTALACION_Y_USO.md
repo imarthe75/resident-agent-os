@@ -24,7 +24,7 @@ Expand-Archive .\resident-agent-os_v*.zip -DestinationPath C:\tools\
 - **Git**
 - **Python 3.10+** (`pip install pyyaml` o `pip install -e .` para la CLI `ros` y los verificadores)
 - **Node.js 18+** (para los hooks de sintaxis, compresión de salidas, mapa de código y `resident-ui`)
-- **Docker / Docker Compose** *(opcional: solo si deseas levantar PostgreSQL 18 + pgvector, Valkey y `resident-ui` en contenedores)*
+- **Docker / Docker Compose** *(opcional: solo si deseas levantar PostgreSQL 19 + pgvector, Valkey 9 y `resident-ui` en contenedores)*
 
 ---
 
@@ -106,9 +106,9 @@ Cualquier asistente conectado por MCP también puede consultar la herramienta **
 
 ## 4. Cómo levantar y ver el frontend del agente (`resident-ui`)
 
-La arquitectura es **Hub-and-Spoke**: levantas **una sola instancia** del panel (`resident-ui`) y opcionalmente PostgreSQL 18 (`pgvector`) + Valkey, y observas un proyecto específico o toda tu flota (`/fleet` y `/memory?project=<project_id>`).
+La arquitectura es **Hub-and-Spoke**: levantas **una sola instancia** del panel (`resident-ui`) y opcionalmente PostgreSQL 19 (`pgvector`) + Valkey 9, y observas un proyecto específico o toda tu flota (`/fleet` y `/memory?project=<project_id>`).
 
-### Opción 1 — Con Docker Compose (PostgreSQL 18 + Valkey + Frontend)
+### Opción 1 — Con Docker Compose (PostgreSQL 19 + Valkey 9 + Frontend)
 
 Desde la raíz de `resident-agent-os`:
 
@@ -169,14 +169,14 @@ Abre en tu navegador: **`http://localhost:3000`**
 | `/dashboard` | Estado vivo (`STATE.md`), traza de las 11 fases del bucle, **stream SSE en tiempo real** con filtros y exportación JSONL, las 4 señales de producción, ahorro real de tokens por hooks e historial seleccionable de sesiones. |
 | `/fleet` | Estado multi-repositorio (deriva del framework, verificadores, dependencias y telemetría) generado con `ros fleet --roots /ruta/a/repos --out data/fleet-status.json`. |
 | `/gates` | Compuertas y verificadores (`verifiers/run.py`), ejecución controlada bajo demanda, rutas públicas justificadas (`.agent/public-routes.txt`), compuertas de etapa (`.agent/gates/*.yml`) y salud de dependencias (`.agent/versions-policy.json` + `data/outdated-dependencies.json`). |
-| `/audit` | Auditoría Local de Estándares («Micro-Centinela»): indica qué módulo, archivo y línea incumple Seguridad, Desarrollo/BD, Accesibilidad WCAG, Documentación y Manuales, CMMI v3.0, ISO 27001 y la metodología de entrega del proyecto (con los nombres de la organización si instala `.agent/micro-audit-profile.json`), con guía de remediación y prompt copiable. |
+| `/audit` | Auditoría Local de Estándares (`ros audit`): indica qué módulo, archivo y línea incumple Seguridad, Desarrollo/BD, Accesibilidad WCAG, Documentación y Manuales, CMMI v3.0, ISO 27001 y la metodología de entrega del proyecto (con los nombres de la organización si instala `.agent/micro-audit-profile.json`), con guía de remediación y prompt copiable. |
 | `/studio` | **Acciones y Generadores de Skills:** descubrimiento vía `ui-action.json` para generar entregables de metodología (`.docx`), manuales de usuario (`.docx` + hoja PQA + capturas reproducibles vía sidecar opcional `agent-browser`), temas con validación WCAG AA, auditorías Excel (`.xlsx`), 8 operaciones del framework y borrador híbrido asistido por IA. |
 | `/capabilities` | Catálogo buscable de skills (`SKILL.md`), comandos slash (`commands/*.md`) y reglas activadas por ruta (`.agent/path-rules.json`), con acceso directo a `/studio` en skills ejecutables y generador de encargos IA en skills consultivas. |
 | `/editor` | Explorador y editor controlado con Monaco Editor 100% local (`/vs`) para `.agent/`, `rules/`, `changes/` y `DECISIONS/`: indica explícitamente qué archivos **pueden modificarse** (`EDITABLE`) y cuáles son **solo lectura** (`STATE.md` o volúmenes `:ro`), con desbloqueo manual, validación JSON/secretos y respaldos automáticos restaurables. |
 | `/specs` | Lectura y guardado atómico de `.agent/SPECS.md`, trazabilidad con `docs/specs/*/spec.md` y registro de decisiones técnicas (`.agent/decisions.json` + ADRs en `DECISIONS/`). |
 | `/memory` | Claves reales de Valkey (`SCAN`) y recuerdos/resúmenes en PostgreSQL filtrables por `project_id` global. |
 | `/debug` | Sonda de disponibilidad (`/api/health/ready`), diagnóstico del entorno (`ros doctor`, hosts de IA y deriva SSOT `.agents/` → `.claude/`), tabla de ruteo de subagentes/modelos, errores recientes y heurísticas. |
-| `/settings` | **Configuración del Entorno:** gestiona en caliente URL/token de Centinela, API keys de LLM (cifradas AES-256-GCM en `data/runtime-config.json`, nunca expuestas en claro), endpoint de Playwright y OTLP, con pruebas de conexión en vivo. |
+| `/settings` | **Configuración del Entorno:** gestiona en caliente URL/token del escáner de preflight (`PREFLIGHT_URL`), API keys de LLM (cifradas AES-256-GCM en `data/runtime-config.json`, nunca expuestas en claro), endpoint de Playwright y OTLP, con pruebas de conexión en vivo. |
 
 La barra lateral lee la versión de Resident instalada en el proyecto desde `agent/version.py`; no usa el archivo `VERSION` del proyecto.
 Si falta o es inválido, muestra «versión no disponible» en vez de adivinar.
