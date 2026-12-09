@@ -213,10 +213,14 @@ Ver [rules/common/database-style.md](rules/common/database-style.md).
 
 **Regla obligatoria:** Todas las PKs son `UUID` (no `INTEGER`, `SERIAL`, ni `BIGINT`).
 
-El script [sql/auditoria.sql](sql/auditoria.sql) instala:
-- Schema `auditoria` con tabla `log_auditoria` (JSONB + SHA256)
-- Trigger `auditoria_biu` — fechas y `row_version` (concurrencia optimista)
-- Trigger `auditoria_aiud` — delta log con hash de integridad
+El instalador [sql/auditoria_estandar_completo.sql](sql/auditoria_estandar_completo.sql) diagnostica la base antes de cambiar nada
+(nueva, vigente, versión anterior o auditoría ajena) e instala o repara:
+- Esquema `auditoria` con la bitácora `log_auditoria`: de solo inserción, particionada y con hash encadenado
+- Trigger `audit_biu` — fechas, usuario y `row_version` (concurrencia optimista)
+- Trigger `audit_aiud` — registro del cambio con su hash
+- Event triggers que auditan las tablas nuevas y el DDL
+
+Requisitos (PostgreSQL 18+, superusuario, roles) y opciones: [sql/AUDITORIA_LEEME.md](sql/AUDITORIA_LEEME.md).
 
 Skill interactivo: [skills/postgres-audit/SKILL.md](skills/postgres-audit/SKILL.md)
 

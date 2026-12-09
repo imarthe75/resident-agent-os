@@ -2,6 +2,11 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.28 (2026-12-09)
+- `README.md`, «Gobernanza de base de datos»: describía y enlazaba el script retirado `sql/auditoria.sql` con nombres de trigger que ya no
+  existen. Ahora describe el instalador vigente (`sql/auditoria_estandar_completo.sql`) y remite a `sql/AUDITORIA_LEEME.md`. Ningún enlace
+  relativo de los `.md` del repositorio queda roto.
+
 ## 1.0.27 (2026-12-09)
 - **Documentación al día con el estado vigente:**
   - `README.md`: el título era el nombre original del proyecto; el árbol del repositorio era el de la primera versión (no tenía `agent/`,
