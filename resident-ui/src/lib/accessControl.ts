@@ -52,7 +52,9 @@ export function verifySignedValue(token: string, secret: string): unknown | null
   if (!safeEqual(suppliedSignature, expected)) return null;
   try {
     return JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as unknown;
-  } catch {
+  } catch (error) {
+    // The HMAC was valid, so a payload that is not JSON means a bug or a leaked secret: reject it, but leave a trace.
+    console.warn("verifySignedValue: firma válida pero el contenido no es JSON; se rechaza", error instanceof Error ? error.message : error);
     return null;
   }
 }

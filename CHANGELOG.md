@@ -2,6 +2,16 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.25 (2026-12-09)
+- **`scripts/quality_gate.py` ya no deja pasar líneas nuevas por cómo git escribe el diff** (revisión de la 1.0.24):
+  - Rutas que git cita o marca: con acentos (`core.quotepath`), con espacios (git añade un tabulador tras la ruta) o con comillas/barras (escapes C). Antes esos archivos se saltaban sin aviso.
+  - Las líneas se cuentan por la cabecera `@@` de cada hunk: una línea agregada que empieza con `++ `, `+++ ` o `@@` es contenido y ya no hace que se ignore el resto del archivo.
+  - `--base <ref>` mide la rama desde su base de fusión (`<ref>...HEAD`); lo que avanzó la rama destino ya no se le cobra.
+  - `--autoprueba` rechaza una regla que no trae su ejemplo `debe_rechazar`; `ls-files -z` para archivos sin seguimiento.
+  - `tests/test_quality_gate.py`: 8 pruebas en repositorios git desechables (3 fallaban con el código de la 1.0.24).
+- `templates/quality-gate/github-actions.yml`: `actions/checkout` fijado por SHA a v7.0.1 (vigente; antes `@v4` por etiqueta).
+- `resident-ui/src/lib/accessControl.ts`: `verifySignedValue` deja traza cuando una firma válida trae un contenido que no es JSON (el verificador `no_silent_except` de ROS sobre sí mismo queda en CUMPLE).
+
 ## 1.0.24 (2026-12-09)
 - **Aporte de proyecto consumidor integrado (verificadores, estándares, skill y compuerta ejecutable):**
   - `verifiers/checks.py`, `verifiers/stacks.py`, `verifiers/personal_data.py` y `scripts/micro_audit.py`: corrección de falsos positivos y omisiones detectadas en proyectos Spring/FastAPI/Angular/PostgreSQL (tablas particionadas, tablas eliminadas, anotaciones Java con llaves, detección correcta de Angular frente a Express, volúmenes en servicios sin estado y errores explícitos ante configuración inválida de datos personales).
