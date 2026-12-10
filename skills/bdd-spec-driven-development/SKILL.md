@@ -1,6 +1,6 @@
 ---
 name: bdd-spec-driven-development
-description: 'Guía y estándar agnóstico para agentes de IA para ejecutar Spec-Driven Development (SDD) y Behavior-Driven Development (BDD). Convierte reglas de negocio en especificaciones Gherkin (.feature) y suites de prueba automatizadas en Spring Boot.'
+description: "Guía y estándar agnóstico para agentes de IA para ejecutar Spec-Driven Development (SDD) y Behavior-Driven Development (BDD). Convierte reglas de negocio en especificaciones Gherkin (.feature) y suites de prueba automatizadas en Spring Boot."
 ---
 
 # Skill: Spec-Driven Development (SDD) & BDD en Spring Boot

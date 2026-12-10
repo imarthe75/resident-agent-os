@@ -1,6 +1,6 @@
 ---
 name: frontend-reordenacion-arquitectonica
-description: Reorganiza un proyecto Angular desordenado hacia la arquitectura por features de la plantilla base (core/shared/features, standalone, señales, inject(), ApiService/API_ENDPOINTS, guards y storage centralizado) en 4 pasos verificables, sin romper la compilación. Úsala para migrar o modernizar un frontend heredado.
+description: "Reorganiza un proyecto Angular desordenado hacia la arquitectura por features de la plantilla base (core/shared/features, standalone, señales, inject(), ApiService/API_ENDPOINTS, guards y storage centralizado) en 4 pasos verificables, sin romper la compilación. Úsala para migrar o modernizar un frontend heredado."
 ---
 
 # Reordenación arquitectónica de un frontend Angular

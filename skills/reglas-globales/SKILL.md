@@ -1,6 +1,6 @@
 ---
 name: reglas-globales
-description: Reglas que aplican a todo agente (Claude, Gemini/Antigravity, Codex, Copilot) en cualquier proyecto — credenciales y secretos, honestidad de resultados (nada de mocks presentados como reales), documentos escritos como versión original, y verificación antes de declarar algo terminado. Cárgala siempre, antes que cualquier otra skill.
+description: "Reglas que aplican a todo agente (Claude, Gemini/Antigravity, Codex, Copilot) en cualquier proyecto — credenciales y secretos, honestidad de resultados (nada de mocks presentados como reales), documentos escritos como versión original, y verificación antes de declarar algo terminado. Cárgala siempre, antes que cualquier otra skill."
 ---
 
 # Reglas globales 

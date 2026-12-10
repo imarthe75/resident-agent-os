@@ -1,6 +1,6 @@
 ---
 name: generacion-dtos
-description: Guía canónica para generar, extender o modificar interfaces y DTOs TypeScript, siguiendo las convenciones y patrones del equipo.
+description: "Guía canónica para generar, extender o modificar interfaces y DTOs TypeScript, siguiendo las convenciones y patrones del equipo."
 ---
 
 # Spec: Generación de DTOs e Interfaces TypeScript

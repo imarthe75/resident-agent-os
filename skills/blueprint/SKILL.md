@@ -1,6 +1,6 @@
 ---
 name: blueprint
-description: Traza un plan de ejecución por componentes antes de modificar código (investigación de contexto, plan con verificación por tarea, aprobación explícita y cierre verificado). Úsala con /plan, «crear un plan de ejecución» o antes de un cambio de varios archivos.
+description: "Traza un plan de ejecución por componentes antes de modificar código (investigación de contexto, plan con verificación por tarea, aprobación explícita y cierre verificado). Úsala con /plan, «crear un plan de ejecución» o antes de un cambio de varios archivos."
 ---
 
 # 🗺️ Skill: Architectural Construction Blueprint

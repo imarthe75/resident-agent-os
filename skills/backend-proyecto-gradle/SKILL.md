@@ -1,6 +1,6 @@
 ---
 name: backend-proyecto-gradle
-description: Configuración inicial y organización de un proyecto backend Java nuevo — Gradle, Spring Boot 4 / Java 21, dependencias base, estructura de paquetes, configuración por variables de entorno (12-factor), tareas asíncronas y barreras de calidad del build (pruebas, cobertura, análisis).
+description: "Configuración inicial y organización de un proyecto backend Java nuevo — Gradle, Spring Boot 4 / Java 21, dependencias base, estructura de paquetes, configuración por variables de entorno (12-factor), tareas asíncronas y barreras de calidad del build (pruebas, cobertura, análisis)."
 ---
 
 # Backend: proyecto Gradle (Spring Boot)

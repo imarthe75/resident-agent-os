@@ -1,6 +1,6 @@
 ---
 name: modulo-crud-estandar
-description: Receta de punta a punta para crear un módulo CRUD estándar sobre la plantilla base del proyecto (catálogo o entidad con alta, búsqueda paginada, consulta, edición, cambio de estatus, borrado lógico recuperable, auditoría y permisos) en base de datos, backend Spring Boot y frontend Angular/PrimeNG. Úsala cuando se pida un módulo nuevo completo o solo una de sus capas siguiendo el estándar de la plantilla, o para escribir el prompt que se le da a una herramienta de IA para generarlo.
+description: "Receta de punta a punta para crear un módulo CRUD estándar sobre la plantilla base del proyecto (catálogo o entidad con alta, búsqueda paginada, consulta, edición, cambio de estatus, borrado lógico recuperable, auditoría y permisos) en base de datos, backend Spring Boot y frontend Angular/PrimeNG. Úsala cuando se pida un módulo nuevo completo o solo una de sus capas siguiendo el estándar de la plantilla, o para escribir el prompt que se le da a una herramienta de IA para generarlo."
 ---
 
 # Módulo CRUD estándar

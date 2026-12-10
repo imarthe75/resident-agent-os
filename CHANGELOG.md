@@ -2,6 +2,12 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.34 (2026-12-10)
+- **Endurecimiento YAML estricto del frontmatter en todas las skills:**
+  - `skills/*/SKILL.md`: normalización de `description:` con comillas dobles YAML seguras para parsers estrictos (Go `yaml.v3` / IDEs) ante caracteres especiales (`:`, `` ` ``, `*`, `@`, comillas simples).
+  - `docs/skills/*/SKILL.md`: corrección del frontmatter en 7 guías heredadas (`skill:` → `name:` en 6 guías y encabezado YAML completo en `docs/skills/primeng21-expert/SKILL.md`).
+  - `tests/test_skill_descriptions.py`: validación automática de frontmatter YAML estricto y ausencia de escalares sin comillas riesgosos en `skills/` y `docs/skills/`.
+
 ## 1.0.33 (2026-12-10)
 - **Nuevos controles ejecutables, guía de mejoras para starters y seguridad en apps con IA:**
   - `verifiers/checks.py` + `scripts/micro_audit.py`: añadidos `on_conflict_unique` (valida `INSERT ... ON CONFLICT (...)` contra índices `UNIQUE`/`PK` reales y claves de partición) y `ai_app_safety` (detecta API keys de LLM en frontend, salidas pasadas a `eval`/`exec`/HTML y llamadas sin `timeout`/`max_tokens`).

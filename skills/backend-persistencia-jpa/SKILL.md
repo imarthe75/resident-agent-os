@@ -1,6 +1,6 @@
 ---
 name: backend-persistencia-jpa
-description: Modelado de entidades y acceso a datos con Spring Data JPA / Hibernate 7 alineado al estándar de base de datos del proyecto — entidad base de auditoría, UUID, borrado lógico, @Version sobre row_version, relaciones LAZY por id, proyecciones, JSONB y fronteras transaccionales.
+description: "Modelado de entidades y acceso a datos con Spring Data JPA / Hibernate 7 alineado al estándar de base de datos del proyecto — entidad base de auditoría, UUID, borrado lógico, @Version sobre row_version, relaciones LAZY por id, proyecciones, JSONB y fronteras transaccionales."
 ---
 
 # Backend Persistencia JPA

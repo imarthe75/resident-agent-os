@@ -1,6 +1,6 @@
 ---
 name: backend-endpoint-paginado
-description: Crea o ajusta un endpoint de listado paginado en Spring Boot con filtros dinámicos (Specification + Pageable), tamaño de página acotado, ordenamiento por lista blanca, autorización y filtrado por alcance del usuario.
+description: "Crea o ajusta un endpoint de listado paginado en Spring Boot con filtros dinámicos (Specification + Pageable), tamaño de página acotado, ordenamiento por lista blanca, autorización y filtrado por alcance del usuario."
 ---
 
 # Backend Endpoint Paginado

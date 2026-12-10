@@ -1,6 +1,6 @@
 ---
 name: documentacion-codigo-y-api
-description: Documentación obligatoria al escribir código — Javadoc/TSDoc/docstrings en la API pública, contrato OpenAPI/Swagger completo en cada endpoint (springdoc), COMMENT ON en la base de datos, README por módulo y ADR por decisión. Úsala al crear o modificar un endpoint, un servicio, un componente, una migración o un módulo.
+description: "Documentación obligatoria al escribir código — Javadoc/TSDoc/docstrings en la API pública, contrato OpenAPI/Swagger completo en cada endpoint (springdoc), COMMENT ON en la base de datos, README por módulo y ADR por decisión. Úsala al crear o modificar un endpoint, un servicio, un componente, una migración o un módulo."
 ---
 
 # Documentación de código, API y base de datos

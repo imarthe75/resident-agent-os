@@ -1,6 +1,6 @@
 ---
-skill: generacion-pruebas-servicios
-description: Guía canónica para generar pruebas unitarias completas para servicios Angular, usando HttpClientTestingModule, HttpTestingController y mocks de ManejoErroresService.
+name: generacion-pruebas-servicios
+description: "Guía canónica para generar pruebas unitarias completas para servicios Angular, usando HttpClientTestingModule, HttpTestingController y mocks de ManejoErroresService."
 ---
 
 # Spec: Generación de Pruebas Unitarias de Servicios Angular

@@ -1,6 +1,6 @@
 ---
 name: backend-pruebas-unitarias
-description: Estrategia y plantillas de pruebas para backend Spring Boot 4 / Java 21 — unitarias de servicio con JUnit 5 + Mockito, slices web con seguridad real (401/403 por rol), repositorios contra PostgreSQL real con Testcontainers, conflicto de versión, cobertura con JaCoCo y reglas de aislamiento de datos.
+description: "Estrategia y plantillas de pruebas para backend Spring Boot 4 / Java 21 — unitarias de servicio con JUnit 5 + Mockito, slices web con seguridad real (401/403 por rol), repositorios contra PostgreSQL real con Testcontainers, conflicto de versión, cobertura con JaCoCo y reglas de aislamiento de datos."
 ---
 
 # Backend: pruebas unitarias y de integración

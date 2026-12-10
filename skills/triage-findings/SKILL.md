@@ -1,6 +1,6 @@
 ---
 name: triage-findings
-description: Método para cruzar varios insumos de seguridad (auditoría manual, análisis de segundo nivel, escáneres) y clasificar cada hallazgo como vulnerabilidad, falso positivo o riesgo aceptado, con evidencia.
+description: "Método para cruzar varios insumos de seguridad (auditoría manual, análisis de segundo nivel, escáneres) y clasificar cada hallazgo como vulnerabilidad, falso positivo o riesgo aceptado, con evidencia."
 ---
 
 # Triage de hallazgos de seguridad

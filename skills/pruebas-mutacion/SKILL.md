@@ -1,6 +1,6 @@
 ---
 name: pruebas-mutacion
-description: Mutation testing para comprobar que las pruebas detectan errores de verdad (PIT en Java/Spring, Stryker en Angular/TypeScript), solo sobre lo que cambió un merge request, con umbral que solo sube y el reporte guardado como evidencia. Úsala cuando se configuren o revisen pruebas unitarias, cuando las pruebas las haya escrito un agente de IA, o cuando la cobertura sea alta pero los errores lleguen igual a QA.
+description: "Mutation testing para comprobar que las pruebas detectan errores de verdad (PIT en Java/Spring, Stryker en Angular/TypeScript), solo sobre lo que cambió un merge request, con umbral que solo sube y el reporte guardado como evidencia. Úsala cuando se configuren o revisen pruebas unitarias, cuando las pruebas las haya escrito un agente de IA, o cuando la cobertura sea alta pero los errores lleguen igual a QA."
 ---
 
 # Pruebas de mutación

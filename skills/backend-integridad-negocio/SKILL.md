@@ -1,6 +1,6 @@
 ---
 name: backend-integridad-negocio
-description: Patrones para proteger la integridad de los datos desde la capa de servicio — validación proactiva de dependientes antes de inactivar o borrar, unicidad con 409, consecutivos y folios sin duplicados en concurrencia, bitácora de solo agregar, y máquina de estados de 3 pasos para tokens de verificación (2FA, correo, SMS) resistente a reintentos, fuerza bruta y reuso. Úsala junto con el catálogo de reglas de negocio del módulo (`rules/common/business-rules.md`).
+description: "Patrones para proteger la integridad de los datos desde la capa de servicio — validación proactiva de dependientes antes de inactivar o borrar, unicidad con 409, consecutivos y folios sin duplicados en concurrencia, bitácora de solo agregar, y máquina de estados de 3 pasos para tokens de verificación (2FA, correo, SMS) resistente a reintentos, fuerza bruta y reuso. Úsala junto con el catálogo de reglas de negocio del módulo (`rules/common/business-rules.md`)."
 ---
 
 # Backend Integridad de Negocio

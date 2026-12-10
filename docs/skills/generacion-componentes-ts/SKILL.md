@@ -1,6 +1,6 @@
 ---
-skill: generacion-componentes-ts
-description: Guía canónica para generar, extender o modificar la lógica TypeScript de los componentes Angular, aplicando Clean Code y estándares "future-proof" (Angular 21).
+name: generacion-componentes-ts
+description: "Guía canónica para generar, extender o modificar la lógica TypeScript de los componentes Angular, aplicando Clean Code y estándares \"future-proof\" (Angular 21)."
 ---
 
 # Spec: Generación de Componentes TypeScript (Lógica UI)

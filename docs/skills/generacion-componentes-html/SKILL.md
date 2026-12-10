@@ -1,6 +1,6 @@
 ---
-skill: generacion-componentes-html
-description: Guía canónica para generar, extender o modificar plantillas HTML de componentes interactivos, priorizando PrimeNG (v21), utilidades de Tailwind CSS y convenciones de UI establecidas en el proyecto.
+name: generacion-componentes-html
+description: "Guía canónica para generar, extender o modificar plantillas HTML de componentes interactivos, priorizando PrimeNG (v21), utilidades de Tailwind CSS y convenciones de UI establecidas en el proyecto."
 ---
 
 # Spec: Generación de Componentes HTML (PrimeNG + UI)

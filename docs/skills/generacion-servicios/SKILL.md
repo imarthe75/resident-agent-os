@@ -1,6 +1,6 @@
 ---
-skill: generacion-servicios
-description: Guía canónica para generar, extender o modificar servicios Angular (microservicios HTTP) en el proyecto, siguiendo las convenciones, patrones y buenas prácticas del equipo.
+name: generacion-servicios
+description: "Guía canónica para generar, extender o modificar servicios Angular (microservicios HTTP) en el proyecto, siguiendo las convenciones, patrones y buenas prácticas del equipo."
 ---
 
 # Spec: Generación de Servicios Angular

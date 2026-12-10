@@ -1,6 +1,6 @@
 ---
 name: backend-modulo-crud
-description: Genera un módulo CRUD completo en Spring Boot (controller, service, repository, specifications, DTOs, entidad y migración) con autorización por endpoint, validación, borrado lógico recuperable, cambio de estatus, búsqueda paginada y pruebas. Úsala cuando se pida un módulo nuevo con altas, bajas, cambios y consultas de una entidad.
+description: "Genera un módulo CRUD completo en Spring Boot (controller, service, repository, specifications, DTOs, entidad y migración) con autorización por endpoint, validación, borrado lógico recuperable, cambio de estatus, búsqueda paginada y pruebas. Úsala cuando se pida un módulo nuevo con altas, bajas, cambios y consultas de una entidad."
 ---
 
 # Backend Módulo CRUD

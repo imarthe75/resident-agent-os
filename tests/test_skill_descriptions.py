@@ -18,13 +18,20 @@ def test_each_skill_description_fits_the_limit():
     assert too_long == []
 
 
+DOCS_SKILLS = Path(__file__).resolve().parents[1] / "docs" / "skills"
+
+
 def test_frontmatter_follows_the_agent_skills_format():
-    """agentskills.io (validator from anthropics/skills skill-creator): strict YAML, `name` kebab-case <= 64 chars equal to its folder,
-    `description` without angle brackets. An unquoted «texto: más texto» description is invalid YAML and a strict loader skips the skill."""
+    """agentskills.io + strict Go yaml.v3 safety: strict YAML, `name` kebab-case <= 64 chars equal to its folder,
+    `description` without angle brackets, and risky YAML characters properly quoted across `skills/` and `docs/skills/`."""
     import yaml
     bad = []
-    for f in sorted(SKILLS.glob("*/SKILL.md")):
-        m = re.match(r"---\n(.*?)\n---", f.read_text(errors="ignore"), re.S)
+    files = list(sorted(SKILLS.glob("*/SKILL.md"))) + (
+        list(sorted(DOCS_SKILLS.glob("*/SKILL.md"))) if DOCS_SKILLS.is_dir() else []
+    )
+    for f in files:
+        txt = f.read_text(errors="ignore")
+        m = re.match(r"---\r?\n(.*?)\r?\n---(?:\r?\n|$)", txt, re.S)
         try:
             fm = yaml.safe_load(m.group(1)) if m else None
         except yaml.YAMLError:
@@ -38,4 +45,10 @@ def test_frontmatter_follows_the_agent_skills_format():
             bad.append(f"{f.parent.name}: name {name!r}")
         if not desc.strip() or "<" in desc or ">" in desc:
             bad.append(f"{f.parent.name}: description")
+        for line in m.group(1).splitlines():
+            if line.startswith("description:"):
+                val = line.split(":", 1)[1].strip()
+                if val and not (val.startswith('"') or val.startswith("'")):
+                    if ": " in val or any(ch in val for ch in ("`", "*", "@", "[", "{", "?", "#")):
+                        bad.append(f"{f.parent.name}: unquoted risky YAML description scalar")
     assert bad == []

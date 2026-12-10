@@ -1,6 +1,6 @@
 ---
 name: cumplimiento-cmmi-iso
-description: Cómo un equipo de desarrollo produce, en su trabajo diario, la evidencia verificable para CMMI V3.0 (áreas de práctica) e ISO/IEC 27001:2022 (controles tecnológicos del Anexo A) — trazabilidad, revisión por pares, CI, versiones, migraciones, contratos de API, ADR — y qué NO puede acreditar un agente. Úsala al planear un proyecto, preparar un MR o responder qué falta para una auditoría.
+description: "Cómo un equipo de desarrollo produce, en su trabajo diario, la evidencia verificable para CMMI V3.0 (áreas de práctica) e ISO/IEC 27001:2022 (controles tecnológicos del Anexo A) — trazabilidad, revisión por pares, CI, versiones, migraciones, contratos de API, ADR — y qué NO puede acreditar un agente. Úsala al planear un proyecto, preparar un MR o responder qué falta para una auditoría."
 ---
 
 # Cumplimiento CMMI V3.0 e ISO 27001 en el desarrollo

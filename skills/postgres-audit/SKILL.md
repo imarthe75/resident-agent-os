@@ -1,6 +1,6 @@
 ---
 name: postgres-audit
-description: Instalar, habilitar y verificar la auditoría estándar de PostgreSQL (bitácora de solo inserción con hash encadenado) mediante el instalador único.
+description: "Instalar, habilitar y verificar la auditoría estándar de PostgreSQL (bitácora de solo inserción con hash encadenado) mediante el instalador único."
 ---
 
 # 🕵️ Skill: Auditoría estándar de PostgreSQL

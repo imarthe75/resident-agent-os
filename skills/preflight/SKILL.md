@@ -1,6 +1,6 @@
 ---
 name: preflight
-description: Antes de editar archivos de un proyecto, consulta al escáner de vulnerabilidades configurado qué hallazgos abiertos ya existen en esos archivos. Úsalo al inicio de una tarea de código ("revisa antes de tocar", "qué problemas hay en estos archivos") o cuando vayas a modificar código sensible (autenticación, pagos, configuración).
+description: "Antes de editar archivos de un proyecto, consulta al escáner de vulnerabilidades configurado qué hallazgos abiertos ya existen en esos archivos. Úsalo al inicio de una tarea de código (\"revisa antes de tocar\", \"qué problemas hay en estos archivos\") o cuando vayas a modificar código sensible (autenticación, pagos, configuración)."
 ---
 
 # Preflight: qué se sabe de los archivos que vas a tocar

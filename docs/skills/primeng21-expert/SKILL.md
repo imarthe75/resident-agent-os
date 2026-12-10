@@ -1,3 +1,8 @@
+---
+name: primeng21-expert
+description: "Guía de PrimeNG 21 y Angular 21 moderno (componentes standalone, Signals, inject(), control de flujo @if/@for/@switch, TailwindCSS 4 y PassThrough)."
+---
+
 # Skill: PrimeNG 21 Specialist
 
 ## Purpose

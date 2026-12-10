@@ -1,6 +1,6 @@
 ---
 name: backend-soporte-api
-description: Infraestructura transversal de API en Spring Boot — Constant, ResponseDto/ErrorDetailDto y GlobalExceptionHandler (@RestControllerAdvice) con mapeo correcto de códigos HTTP y sin fuga de información interna.
+description: "Infraestructura transversal de API en Spring Boot — Constant, ResponseDto/ErrorDetailDto y GlobalExceptionHandler (@RestControllerAdvice) con mapeo correcto de códigos HTTP y sin fuga de información interna."
 ---
 
 # Backend Soporte API

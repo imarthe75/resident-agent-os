@@ -1,6 +1,6 @@
 ---
 name: frontend-auth-oidc
-description: Autenticación y autorización del frontend Angular de la plantilla base con un proveedor OIDC como Authentik o Keycloak (Authorization Code + PKCE, angular-oauth2-oidc) — configuración por ambiente, guards (auth, menú, permiso, rol), directiva *appIfPermiso, interceptores, manejo del token y cierre de sesión.
+description: "Autenticación y autorización del frontend Angular de la plantilla base con un proveedor OIDC como Authentik o Keycloak (Authorization Code + PKCE, angular-oauth2-oidc) — configuración por ambiente, guards (auth, menú, permiso, rol), directiva *appIfPermiso, interceptores, manejo del token y cierre de sesión."
 ---
 
 # Frontend: autenticación OIDC

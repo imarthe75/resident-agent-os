@@ -1,6 +1,6 @@
 ---
 name: generacion-estilos
-description: Guía canónica para la aplicación de estilos CSS/SCSS. Define jerarquía de archivos globales, convención de paleta corporativa y mejores prácticas para sobreescribir estilos de PrimeNG.
+description: "Guía canónica para la aplicación de estilos CSS/SCSS. Define jerarquía de archivos globales, convención de paleta corporativa y mejores prácticas para sobreescribir estilos de PrimeNG."
 ---
 
 # Spec: Generación y Manejo de Estilos (CSS/SCSS)

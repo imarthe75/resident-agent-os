@@ -1,6 +1,6 @@
 ---
 name: writing-plans
-description: Planes de implementación por tareas pequeñas, cada una con archivos, cambios y comando exacto de verificación.
+description: "Planes de implementación por tareas pequeñas, cada una con archivos, cambios y comando exacto de verificación."
 ---
 
 # Skill: Writing Plans

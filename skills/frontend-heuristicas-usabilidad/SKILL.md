@@ -1,6 +1,6 @@
 ---
 name: frontend-heuristicas-usabilidad
-description: Las 10 heurísticas de usabilidad de Nielsen y la teoría de carga cognitiva aplicadas a pantallas Angular 21 + PrimeNG 21 — estados de carga, prevención y recuperación de errores, confirmaciones, consistencia y accesibilidad — con su verificación en código y las reglas del escáner que las respaldan.
+description: "Las 10 heurísticas de usabilidad de Nielsen y la teoría de carga cognitiva aplicadas a pantallas Angular 21 + PrimeNG 21 — estados de carga, prevención y recuperación de errores, confirmaciones, consistencia y accesibilidad — con su verificación en código y las reglas del escáner que las respaldan."
 ---
 
 # Heurísticas de usabilidad en el frontend

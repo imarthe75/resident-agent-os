@@ -1,6 +1,6 @@
 ---
-skill: generacion-documentacion
-description: Reglas para mantener la documentación y bitácoras colocalizadas (archivos README.md) en cada módulo o componente de la aplicación, definiendo qué cambios se registran y el formato a seguir.
+name: generacion-documentacion
+description: "Reglas para mantener la documentación y bitácoras colocalizadas (archivos README.md) en cada módulo o componente de la aplicación, definiendo qué cambios se registran y el formato a seguir."
 ---
 
 # Spec: Mantenimiento de Documentación de Módulos

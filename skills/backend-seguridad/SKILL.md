@@ -1,6 +1,6 @@
 ---
 name: backend-seguridad
-description: Seguridad del backend Spring Boot con un proveedor OIDC (Authentik, Keycloak…) como OAuth2 Resource Server — validación de JWT, autorización por método y por propiedad del recurso, M2M, CORS, cabeceras, auditoría de negocio asíncrona y manejo de secretos.
+description: "Seguridad del backend Spring Boot con un proveedor OIDC (Authentik, Keycloak…) como OAuth2 Resource Server — validación de JWT, autorización por método y por propiedad del recurso, M2M, CORS, cabeceras, auditoría de negocio asíncrona y manejo de secretos."
 ---
 
 # Backend Seguridad

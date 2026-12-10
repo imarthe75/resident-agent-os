@@ -1,6 +1,6 @@
 ---
 name: receta-de-proyecto
-description: Cómo crear la skill propia de un proyecto para que cualquier agente (Claude, Gemini, Codex, Copilot) construya los módulos igual - precedencia sobre las skills genéricas, fuentes únicas de reglas de negocio, receta por capas y una compuerta ejecutable como definición de terminado. Úsala al instalar el framework en un proyecto o cuando distintos agentes entreguen resultados distintos.
+description: "Cómo crear la skill propia de un proyecto para que cualquier agente (Claude, Gemini, Codex, Copilot) construya los módulos igual - precedencia sobre las skills genéricas, fuentes únicas de reglas de negocio, receta por capas y una compuerta ejecutable como definición de terminado. Úsala al instalar el framework en un proyecto o cuando distintos agentes entreguen resultados distintos."
 ---
 
 # Receta de proyecto

@@ -1,6 +1,6 @@
 ---
 name: bdd-frontend-playwright
-description: 'Guía y estándar agnóstico para agentes de IA para ejecutar Spec-Driven Development (SDD) y Behavior-Driven Development (BDD) en este Frontend (Angular 21 + PrimeNG 21) usando Playwright y Gherkin (.feature).'
+description: "Guía y estándar agnóstico para agentes de IA para ejecutar Spec-Driven Development (SDD) y Behavior-Driven Development (BDD) en este Frontend (Angular 21 + PrimeNG 21) usando Playwright y Gherkin (.feature)."
 ---
 
 # Skill: Spec-Driven Development (SDD) & BDD en Frontend con Playwright

@@ -1,6 +1,6 @@
 ---
 name: java-springboot
-description: Buenas prácticas generales de Spring Boot y referencia de cambios de Spring Boot 4.0 (módulos, Jackson 3, pruebas, propiedades renombradas) para el plantilla base Java (Boot 4.0.x, Java 21). Úsala al configurar dependencias, migrar de Boot 3 o documentar con OpenAPI.
+description: "Buenas prácticas generales de Spring Boot y referencia de cambios de Spring Boot 4.0 (módulos, Jackson 3, pruebas, propiedades renombradas) para el plantilla base Java (Boot 4.0.x, Java 21). Úsala al configurar dependencias, migrar de Boot 3 o documentar con OpenAPI."
 ---
 
 # Spring Boot Best Practices
