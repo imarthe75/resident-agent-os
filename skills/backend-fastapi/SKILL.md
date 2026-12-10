@@ -57,10 +57,10 @@ migración versionada (Alembic, `alembic revision -m "…"` + `upgrade head`), i
   conflicto de versión.
 - Un `except Exception` siempre registra la traza (`logger.exception(...)`) antes de responder `500`; nunca `except: pass` ni un valor por
   omisión que oculte la falla. El mensaje al cliente no incluye trazas ni SQL.
+- **Host y proxy:** activar `TrustedHostMiddleware` con `ALLOWED_HOSTS` explícito; detrás de un proxy inverso, cada prefijo de ruta pertenece a un solo backend y exige cabeceras seguras (`Strict-Transport-Security`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`).
 
 ## 8. Pruebas
-`pytest` con `httpx.AsyncClient` contra la app y una base desechable (contenedor o transacción con rollback); para cada ruta nueva: caso
-feliz, 401 sin sesión, 403 con otro rol y 404 con un recurso de otro usuario.
+`pytest` con `httpx.AsyncClient` contra la app y una base desechable (contenedor o transacción con rollback); para cada ruta nueva: **control positivo 2xx con el rol autorizado**, 401 sin sesión, 403 con otro rol y 404 con un recurso de otro usuario (más barrido con `scripts/smoke_write_sweep.py`).
 
 ## Checklist
 - [ ] Autorización por dependencia y filtro de propiedad cuando el recurso es de alguien.

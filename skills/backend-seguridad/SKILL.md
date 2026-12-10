@@ -77,7 +77,8 @@ description: Seguridad del backend Spring Boot con un proveedor OIDC (Authentik,
 - [ ] `@PreAuthorize` en cada endpoint; públicos declarados con motivo.
 - [ ] Sin secretos ni `client-secret` en propiedades; CORS sin `*`; Actuator/Swagger cerrados en producción.
 - [ ] Auditoría de negocio asíncrona y sin datos sensibles.
-- [ ] Pruebas de 401 (sin token), 403 (rol sin permiso) y 404 (recurso de otro dueño).
+- [ ] Pruebas de 401 (sin token), 403 (rol sin permiso), 404 (recurso de otro dueño) **y control positivo 2xx con el rol autorizado atravesando el filtro/anotación**.
+- [ ] Barrido de escritura con `{}` e IDs inexistentes (`scripts/smoke_write_sweep.py`) sin respuestas 500 ni falsos éxitos 200/204.
 - [ ] 403 sin escritura parcial, también al invocar una operación interna sin el permiso; consumidores cruzados decididos.
 
 Identificadores de regla en escáneres que los detectan: `AUTHZ-NO-METHOD-AUTHZ`, `CONFIG-SECRET-LITERAL`, `CONFIG-JWT-SECRET-LITERAL`, `CORS-WILDCARD-ORIGIN`,

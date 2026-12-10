@@ -126,7 +126,8 @@ viven en el IdP y se revisan en su configuración; el aviso antes del cierre y l
 
 ## Por capa · 8. Contenedores, infraestructura y servidores
 1. Dockerfile con `USER` no root; sin `privileged`, `hostPath` ni `0.0.0.0/0` de entrada; puertos de
-   servicios internos ligados a `127.0.0.1` detrás del proxy.
+   servicios internos ligados a `127.0.0.1` detrás del proxy. En nginx/proxy: `Strict-Transport-Security`,
+   `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` y `Referrer-Policy`, con un prefijo de ruta por backend.
 2. Servidores con el endurecimiento CIS básico: sin login de root por SSH, sin autenticación por contraseña, firewall y `auditd`
    activos, parches de seguridad al día.
 3. Ramas por defecto protegidas, sin force-push, variables de CI enmascaradas (configuración del servidor de git).

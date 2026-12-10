@@ -274,6 +274,20 @@ VERIFIER_META: Dict[str, Dict[str, str]] = {
         "title": "Tabla SQL sin trigger de auditoría declarado",
         "remediation": "Agrega el trigger de auditoría o `auditoria.asignar_triggers` en la migración SQL.",
     },
+    "on_conflict_unique": {
+        "pillar": "desarrollo",
+        "standard": "Integridad PostgreSQL / Estándar de Base de Datos",
+        "severity": "ALTA",
+        "title": "`INSERT ... ON CONFLICT (...)` sin índice `UNIQUE`/`PK` coincidente o sin clave de partición",
+        "remediation": "Crea el índice `UNIQUE` sobre las columnas de conflicto (incluyendo la clave de partición si la tabla es particionada).",
+    },
+    "ai_app_safety": {
+        "pillar": "seguridad",
+        "standard": "OWASP LLM Top 10 / `skills/seguridad-apps-ia`",
+        "severity": "ALTA",
+        "title": "Código cliente de IA/LLM sin límites de seguridad o con secreto en frontend",
+        "remediation": "Mueve llaves LLM al backend, valida salidas por esquema y fija `timeout` + `max_tokens` (ver `skills/seguridad-apps-ia`).",
+    },
     "endpoints_auth": {
         "pillar": "seguridad",
         "standard": "OWASP A01 / ISO 27001 A.8.3",
@@ -1125,6 +1139,13 @@ def evaluate_methodology_standards(
     controls.append(control(
         "SESSION", "Sesión y autenticación (duración, inactividad, cookies y tokens en el navegador; MFA y contraseñas en el IdP)",
         ses_st, f"session_policy={ses_st}; revisados={ses.get('checked', 0)}; el MFA, las contraseñas y el bloqueo se revisan en el IdP"))
+
+    # 5c. Seguridad en aplicaciones con IA / LLM
+    ai_sec = verifier_map.get("ai_app_safety", {})
+    ai_st = ai_sec.get("status", "NO_EVALUADO")
+    controls.append(control(
+        "AI_APP_SAFETY", "Seguridad en aplicaciones con IA/LLM (llaves en backend, límites timeout/max_tokens, salidas seguras)",
+        ai_st, f"ai_app_safety={ai_st}; revisados={ai_sec.get('checked', 0)}"))
 
     # 6. Instalación de reglas: instrucciones del agente y reglas por stack
     has_agents_md = (root / "AGENTS.md").is_file() or (root / ".agents" / "AGENTS.md").is_file()

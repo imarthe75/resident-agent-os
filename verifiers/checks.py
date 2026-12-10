@@ -1168,8 +1168,150 @@ def session_policy(root: Path) -> Result:
     return Result("session_policy", NO_CUMPLE if bad else CUMPLE, "heuristic", bad[:200] + ([] if bad else [f"política: {pol.source}"]), checked)
 
 
+# ----------------------------------------------------------------------------- on_conflict_unique
+_CREATE_UNIQUE_IDX = re.compile(
+    r'CREATE\s+UNIQUE\s+INDEX\s+(?:CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?(?:"?\w+"?\s+)?ON\s+(?:ONLY\s+)?'
+    r'(?P<table>(?:"?[\w]+"?\.)?"?[\w]+"?)\s*(?:USING\s+\w+\s*)?\((?P<cols>[^;)]*(?:\([^)]*\)[^;)]*)*)\)',
+    re.IGNORECASE,
+)
+_ALTER_ADD_UNIQUE = re.compile(
+    r'ALTER\s+TABLE\s+(?:ONLY\s+)?(?P<name>(?:"?[\w]+"?\.)?"?[\w]+"?)\s+'
+    r'ADD\s+(?:CONSTRAINT\s+"?\w+"?\s+)?(?:PRIMARY\s+KEY|UNIQUE)\s*\((?P<cols>[^)]+)\)',
+    re.IGNORECASE,
+)
+_INSERT_ON_CONFLICT = re.compile(
+    r'INSERT\s+INTO\s+(?P<table>(?:"?[\w]+"?\.)?"?[\w]+"?)\b(?P<mid>[^;]*?)\bON\s+CONFLICT\s*\(\s*(?P<cols>[^)]+)\s*\)',
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def _norm_conflict_cols(raw: str) -> tuple[str, ...]:
+    cols = []
+    for part in _split_columns(raw):
+        cleaned = re.sub(r"\b(?:ASC|DESC|NULLS\s+FIRST|NULLS\s+LAST)\b", "", part, flags=re.IGNORECASE).strip()
+        fn = re.match(r"^(?:lower|upper|trim|coalesce)\s*\(\s*\"?(\w+)\"?", cleaned, re.IGNORECASE)
+        col = fn.group(1) if fn else cleaned.strip('"').split()[0] if cleaned else ""
+        if col:
+            cols.append(col.lower())
+    return tuple(cols)
+
+
+def on_conflict_unique(root: Path) -> Result:
+    """STATIC/HEURISTIC: INSERT ... ON CONFLICT (<cols>) must match a real UNIQUE/PK constraint (including partition key)."""
+    sql_files = _files(root, (".sql",))
+    known_tables: set[str] = set()
+    partitioned: Dict[str, str] = {}
+    unique_sets: Dict[str, List[set[str]]] = {}
+
+    for f in sql_files:
+        sql = _strip_sql_comments(f.read_text(encoding="utf-8", errors="replace"))
+        for m in _CREATE_TABLE.finditer(sql):
+            t = _short(m.group("name"))
+            known_tables.add(t)
+            part_m = re.match(r'\s+BY\s+\w+\s*\(\s*"?(\w+)"?\s*\)', sql[m.end():], re.IGNORECASE)
+            if part_m:
+                partitioned[t] = part_m.group(1).lower()
+            for c in _split_columns(m.group("body")):
+                mt = re.match(r'^(?:CONSTRAINT\s+"?\w+"?\s+)?(?:PRIMARY\s+KEY|UNIQUE)\s*\(([^)]*)\)', c, re.IGNORECASE)
+                if mt:
+                    cols = {x.strip().strip('"').lower() for x in mt.group(1).split(",") if x.strip()}
+                    if cols:
+                        unique_sets.setdefault(t, []).append(cols)
+                    continue
+                cm = re.match(r'^"?(\w+)"?\s+[\w\[\]\(\), ]+?(?:\s|$)(.*)$', c, re.DOTALL)
+                if cm and cm.group(1).upper() not in _TABLE_CONSTRAINT and re.search(r"\b(?:PRIMARY\s+KEY|UNIQUE)\b", cm.group(2), re.IGNORECASE):
+                    unique_sets.setdefault(t, []).append({cm.group(1).lower()})
+        for m in _ALTER_ADD_UNIQUE.finditer(sql):
+            t = _short(m.group("name"))
+            cols = {x.strip().strip('"').lower() for x in m.group("cols").split(",") if x.strip()}
+            if cols:
+                unique_sets.setdefault(t, []).append(cols)
+        for m in _CREATE_UNIQUE_IDX.finditer(sql):
+            t = _short(m.group("table"))
+            cols = set(_norm_conflict_cols(m.group("cols")))
+            if cols:
+                unique_sets.setdefault(t, []).append(cols)
+
+    scan_files = sql_files + [f for f in _files(root, (".py", ".java", ".kt", ".ts", ".js")) if not _is_test(str(f.relative_to(root)))]
+    bad, checked = [], 0
+    for f in scan_files:
+        rel = str(f.relative_to(root))
+        raw = f.read_text(encoding="utf-8", errors="replace")
+        text = _strip_sql_comments(raw) if f.suffix.lower() == ".sql" else raw
+        for m in _INSERT_ON_CONFLICT.finditer(text):
+            t_raw = m.group("table").replace('"', "")
+            t = _short(t_raw)
+            conflict_cols = set(_norm_conflict_cols(m.group("cols")))
+            if not conflict_cols:
+                continue
+            checked += 1
+            line = text[:m.start()].count("\n") + 1
+            if t in partitioned and partitioned[t] not in conflict_cols:
+                bad.append(f"{rel}:{line}: INSERT INTO {t_raw} ON CONFLICT ({', '.join(sorted(conflict_cols))}) omite clave de partición '{partitioned[t]}'")
+                continue
+            if t in known_tables and not any(u == conflict_cols or u.issubset(conflict_cols) for u in unique_sets.get(t, [])):
+                bad.append(f"{rel}:{line}: INSERT INTO {t_raw} ON CONFLICT ({', '.join(sorted(conflict_cols))}) sin índice UNIQUE/PK coincidente en .sql")
+
+    if checked == 0:
+        return Result("on_conflict_unique", NO_EVALUADO, "heuristic", ["no se encontraron sentencias INSERT ... ON CONFLICT (<cols>)"], 0)
+    return Result("on_conflict_unique", NO_CUMPLE if bad else CUMPLE, "heuristic", bad[:200], checked)
+
+
+# ----------------------------------------------------------------------------- ai_app_safety
+_FRONTEND_LLM_KEY_RE = re.compile(
+    r"""(?:\b(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|GEMINI_API_KEY|GROQ_API_KEY|OPENROUTER_API_KEY|MISTRAL_API_KEY)\b|(?:VITE|NEXT_PUBLIC)_[A-Z0-9_]*(?:OPENAI|ANTHROPIC|GEMINI|GROQ|LLM)[A-Z0-9_]*\s*[:=]\s*["'][^"']{12,})"""
+)
+_LLM_SDK_OR_CALL_RE = re.compile(
+    r"""(?:\bfrom\s+(?:openai|anthropic|langchain\w*|google\.genai)\b|\bimport\s+(?:openai|anthropic|ollama)\b|new\s+(?:OpenAI|Anthropic)\s*\(|\.chat\.completions\.create\(|\.messages\.create\(|\.generate_content\(|:generateContent|(?:\+|`|\$\{[^}]+\})[^"\n`]*/chat/completions)"""
+)
+_LLM_CALL_INVOCATION_RE = re.compile(
+    r"""(?:\.chat\.completions\.create\(|\.messages\.create\(|\.generate_content\(|:generateContent|(?:\+|`|\$\{[^}]+\})[^"\n`]*/chat/completions)"""
+)
+
+
+def ai_app_safety(root: Path) -> Result:
+    """HEURISTIC: static checks for LLM client code (no keys in frontend, no eval/HTML sinks, timeout and max_tokens)."""
+    checked, bad = 0, []
+    for f in _files(root, (".py", ".js", ".jsx", ".ts", ".tsx", ".mjs")):
+        rel = str(f.relative_to(root)).replace("\\", "/")
+        if _is_test(rel) or rel.startswith("verifiers/") or f.name.endswith((".min.js", ".d.ts")):
+            continue
+        text = f.read_text(encoding="utf-8", errors="replace")
+        is_frontend = rel.startswith("frontend/") or "/frontend/" in rel or "/environments/" in rel
+        if is_frontend:
+            for idx, line in enumerate(text.splitlines(), 1):
+                if _FRONTEND_LLM_KEY_RE.search(line) and "process.env" not in line and "os.getenv" not in line:
+                    bad.append(f"{rel}:{idx}: clave o variable pública de proveedor LLM detectada en frontend (OWASP LLM02)")
+                    checked += 1
+        if not _LLM_SDK_OR_CALL_RE.search(text):
+            continue
+        checked += 1
+        for idx, line in enumerate(text.splitlines(), 1):
+            stripped = line.strip()
+            if stripped.startswith(("#", "//", "*")):
+                continue
+            if re.search(r"\b(?:eval|exec)\s*\([^)]*(?:response|completion|llm_output|model_output|ai_reply)", stripped, re.IGNORECASE):
+                bad.append(f"{rel}:{idx}: salida de LLM ejecutada con eval()/exec() (OWASP LLM06)")
+            if re.search(r"(?:innerHTML\s*=|dangerouslySetInnerHTML|bypassSecurityTrustHtml)", stripped, re.IGNORECASE) and re.search(
+                r"(?:response|completion|llm|assistant|ai_reply|answer)", stripped, re.IGNORECASE
+            ):
+                bad.append(f"{rel}:{idx}: salida de LLM inyectada como HTML sin sanitizar (OWASP LLM05)")
+        if _LLM_CALL_INVOCATION_RE.search(text):
+            has_timeout = bool(re.search(r"\b(?:timeout|request_timeout|deadline|AbortSignal\.timeout)\b", text))
+            has_max_tokens = bool(re.search(r"\b(?:max_tokens|max_output_tokens|max_completion_tokens|num_predict)\b", text))
+            if not has_timeout:
+                bad.append(f"{rel}:1: llamada a LLM sin `timeout` explícito (OWASP LLM10)")
+            if not has_max_tokens:
+                bad.append(f"{rel}:1: llamada a LLM sin límite `max_tokens`/`max_output_tokens` (OWASP LLM10)")
+
+    if checked == 0:
+        return Result("ai_app_safety", NO_EVALUADO, "heuristic", ["sin código cliente de LLM ni llaves de LLM en frontend"], 0)
+    return Result("ai_app_safety", NO_CUMPLE if bad else CUMPLE, "heuristic", bad[:200], checked)
+
+
 REGISTRY: Dict[str, Callable[..., Result]] = {"data_dictionary": data_dictionary, "pii_classified": pii_classified,
                                               "pk_uuid": pk_uuid, "compose_volumes": compose_volumes, "audit_triggers": audit_triggers,
+                                              "on_conflict_unique": on_conflict_unique,
                                               "endpoints_auth": endpoints_auth,
                                               "endpoints_function_authz": endpoints_function_authz, "versions_current": versions_current,
                                               "dependencies_current": dependencies_current,
@@ -1178,4 +1320,5 @@ REGISTRY: Dict[str, Callable[..., Result]] = {"data_dictionary": data_dictionary
                                               "spec_traceability": spec_traceability,
                                               "observability_min": observability_min,
                                               "observability_production": observability_production,
-                                              "session_policy": session_policy}
+                                              "session_policy": session_policy,
+                                              "ai_app_safety": ai_app_safety}

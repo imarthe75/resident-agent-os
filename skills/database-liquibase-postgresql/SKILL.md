@@ -336,6 +336,9 @@ SELECT auditoria.habilitar_auditoria('public.nombre_tabla');
 
 - Never drop or truncate production tables unless explicitly requested and approved.
 - Never remove audit triggers in standard migration tasks.
+- **Immutability of applied changesets:** never edit a Liquibase changeset already applied outside local dev; fix mistakes with a new additive changeset (`validCheckSum` only when explicitly justified and documented).
+- **Verify constraints with negative writes:** every new `CHECK` constraint or trigger (including uniqueness triggers on partitioned tables) must be proven by attempting the write it is meant to reject.
+- **ON CONFLICT matches real uniqueness:** `INSERT ... ON CONFLICT (<cols>)` requires a real `UNIQUE`/`PK` index on those columns (including the partition key on partitioned tables).
 - When in doubt, prefer additive, backward-compatible migrations.
 
 ## Documentación obligatoria (en el mismo cambio)

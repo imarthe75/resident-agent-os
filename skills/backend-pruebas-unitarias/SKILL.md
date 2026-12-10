@@ -44,8 +44,9 @@ mockMvc.perform(post("/recursos").with(jwt().authorities(new SimpleGrantedAuthor
 mockMvc.perform(post("/recursos").contentType(APPLICATION_JSON).content(json))
     .andExpect(status().isUnauthorized());       // sin token
 ```
-- Cada endpoint nuevo lleva al menos la prueba de 403. Una prueba de autorización es la que evita que un `@PreAuthorize` desaparezca sin que nadie lo note.
+- Cada endpoint nuevo lleva al menos 401 (sin token), 403 (rol sin permiso) **y el control positivo 2xx con el rol autorizado atravesando el mismo guard/filtro**: una compuerta mal configurada que niega a todos pasaría solo pruebas negativas sin funcionar.
 - Prueba de propiedad: un usuario de otra unidad pide `GET /recursos/{id}` → 404.
+- **Barrido genérico de escritura:** tras levantar el servicio, ejecutar `python3 scripts/smoke_write_sweep.py` contra su OpenAPI local para confirmar que payloads vacíos (`{}`) y UUIDs inexistentes responden 4xx y nunca 500 ni 200/204.
 
 ## 2b. Clientes HTTP externos (`MockRestServiceServer`)
 Para servicios que llaman a otro sistema con `RestClient` (proveedor de identidad, servicio de folios, correos): el servidor simulado se enlaza al

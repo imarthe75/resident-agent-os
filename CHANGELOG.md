@@ -2,6 +2,16 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.33 (2026-12-10)
+- **Nuevos controles ejecutables, guía de mejoras para starters y seguridad en apps con IA:**
+  - `verifiers/checks.py` + `scripts/micro_audit.py`: añadidos `on_conflict_unique` (valida `INSERT ... ON CONFLICT (...)` contra índices `UNIQUE`/`PK` reales y claves de partición) y `ai_app_safety` (detecta API keys de LLM en frontend, salidas pasadas a `eval`/`exec`/HTML y llamadas sin `timeout`/`max_tokens`).
+  - `scripts/smoke_write_sweep.py`: barrido genérico fail-closed sobre endpoints mutantes OpenAPI con `{}` y UUIDs inexistentes (detecta `500` y falsos `200`/`204`).
+  - `skills/seguridad-apps-ia/SKILL.md`: nueva skill obligatoria para aplicaciones con modelos de lenguaje / chatbots / RAG (indexada en `skills/README.md`).
+  - `agent/decisions.py`: añadido `max_tokens` explícito por omisión en `ChatJsonBackend`.
+  - Refuerzos en `backend-pruebas-unitarias`, `backend-seguridad`, `database-liquibase-postgresql`, `backend-fastapi`, `rules/common/security.md` y `templates/quality-gate/github-actions.yml` (`sync_agent_dirs.py --check`, control positivo `2xx`, inmutabilidad de changesets Liquibase, cabeceras nginx/`TrustedHost` y prefijo único por backend).
+  - `docs/GUIA_MEJORAS_STARTERS.md`: guía propositiva genérica para mantenedores de starters corporativos; distribuida junto a `smoke_write_sweep.py` en `scripts/distribute_framework.py`.
+  - `tests/test_on_conflict_and_ai_safety.py` y `tests/test_smoke_write_sweep.py`: pruebas unitarias y de integración local.
+
 ## 1.0.32 (2026-12-09)
 - Catálogo de `prevencion-hallazgos-seguridad-calidad`: `RUNTIME-SESSION-IDLE-NOT-ENFORCED` (la sesión sigue viva tras el límite de
   inactividad) y las reglas `IDP-*` de la configuración del proveedor de identidad (contraseñas, bloqueo por intentos, MFA, duración de
