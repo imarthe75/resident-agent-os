@@ -1258,8 +1258,13 @@ def on_conflict_unique(root: Path) -> Result:
 
 
 # ----------------------------------------------------------------------------- ai_app_safety
+# In a browser bundle every public env var (VITE_*, NEXT_PUBLIC_*, REACT_APP_*, NG_APP_*) is shipped to the client, so READING one
+# that names an LLM provider exposes the key as much as writing it literally; process.env / import.meta.env is no exemption there.
+_LLM_PROVIDER_TOKEN = r"(?:OPENAI|ANTHROPIC|CLAUDE|GEMINI|GOOGLE_AI|GROQ|OPENROUTER|MISTRAL|COHERE|DEEPSEEK|LLM)"
 _FRONTEND_LLM_KEY_RE = re.compile(
-    r"""(?:\b(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|GEMINI_API_KEY|GROQ_API_KEY|OPENROUTER_API_KEY|MISTRAL_API_KEY)\b|(?:VITE|NEXT_PUBLIC)_[A-Z0-9_]*(?:OPENAI|ANTHROPIC|GEMINI|GROQ|LLM)[A-Z0-9_]*\s*[:=]\s*["'][^"']{12,})"""
+    r"(?:\b(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|GEMINI_API_KEY|GROQ_API_KEY|OPENROUTER_API_KEY|MISTRAL_API_KEY)\b"
+    r"|\b(?:VITE|NEXT_PUBLIC|REACT_APP|NG_APP)_[A-Z0-9_]*" + _LLM_PROVIDER_TOKEN + r"[A-Z0-9_]*"
+    r"|[\"'`](?:sk-(?:ant-|proj-)?[A-Za-z0-9_\-]{20,}|gsk_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_\-]{30,})[\"'`])"
 )
 _LLM_SDK_OR_CALL_RE = re.compile(
     r"""(?:\bfrom\s+(?:openai|anthropic|langchain\w*|google\.genai)\b|\bimport\s+(?:openai|anthropic|ollama)\b|new\s+(?:OpenAI|Anthropic)\s*\(|\.chat\.completions\.create\(|\.messages\.create\(|\.generate_content\(|:generateContent|(?:\+|`|\$\{[^}]+\})[^"\n`]*/chat/completions)"""
@@ -1280,7 +1285,7 @@ def ai_app_safety(root: Path) -> Result:
         is_frontend = rel.startswith("frontend/") or "/frontend/" in rel or "/environments/" in rel
         if is_frontend:
             for idx, line in enumerate(text.splitlines(), 1):
-                if _FRONTEND_LLM_KEY_RE.search(line) and "process.env" not in line and "os.getenv" not in line:
+                if _FRONTEND_LLM_KEY_RE.search(line):
                     bad.append(f"{rel}:{idx}: clave o variable pública de proveedor LLM detectada en frontend (OWASP LLM02)")
                     checked += 1
         if not _LLM_SDK_OR_CALL_RE.search(text):

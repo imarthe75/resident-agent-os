@@ -2,6 +2,17 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.35 (2026-12-10)
+- **`ai_app_safety`: llaves de LLM leídas desde variables públicas del frontend.**
+  - En un bundle del navegador, toda variable pública (`VITE_*`, `NEXT_PUBLIC_*`, `REACT_APP_*`, `NG_APP_*`) viaja al cliente. Leer una
+    que nombra a un proveedor de LLM expone la llave igual que escribirla literal.
+  - Antes no se detectaba:
+    - `\bOPENAI_API_KEY\b` no coincide dentro de `VITE_OPENAI_API_KEY`;
+    - la segunda alternativa exigía un valor literal;
+    - cualquier línea con `process.env` quedaba exenta.
+  - Ahora se marca cualquier referencia en el frontend, y también las llaves literales con forma conocida (`sk-`, `gsk_`, `AIza`).
+  - Dos pruebas nuevas: un caso de frontend y un control de backend, donde leer la variable de entorno es lo correcto.
+
 ## 1.0.34 (2026-12-10)
 - **Endurecimiento YAML estricto del frontmatter en todas las skills:**
   - `skills/*/SKILL.md`: normalización de `description:` con comillas dobles YAML seguras para parsers estrictos (Go `yaml.v3` / IDEs) ante caracteres especiales (`:`, `` ` ``, `*`, `@`, comillas simples).
