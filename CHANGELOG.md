@@ -2,6 +2,13 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.36 (2026-12-16)
+- **Estándar de desarrollo móvil multiplataforma (Android / iOS, OWASP MASVS v2.1):**
+  - `rules/mobile/rules.md`: reglas de almacenamiento seguro (Keystore/Keychain vs `AsyncStorage`/`SharedPreferences`), secretos en `EXPO_PUBLIC_*`, transporte HTTPS, OIDC PKCE sin WebView, accesibilidad WCAG 2.2 / HIG / Material 3 y pirámide de pruebas (Vitest + Maestro E2E).
+  - `skills/mobile-react-native-expo/SKILL.md`: skill operativa para apps React Native + Expo (Android físico con `adb reverse` e iOS sin equipo Mac), indexada en `skills/README.md`.
+  - `verifiers/checks.py` + `scripts/micro_audit.py`: nuevo verificador `mobile_security` registrado en `REGISTRY`, `VERIFIER_META` y control `MOBILE_SECURITY`.
+  - `tests/test_mobile_security.py`: pruebas unitarias del verificador `mobile_security`.
+
 ## 1.0.35 (2026-12-10)
 - **`ai_app_safety`: llaves de LLM leídas desde variables públicas del frontend.**
   - En un bundle del navegador, toda variable pública (`VITE_*`, `NEXT_PUBLIC_*`, `REACT_APP_*`, `NG_APP_*`) viaja al cliente. Leer una

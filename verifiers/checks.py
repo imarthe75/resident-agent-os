@@ -1314,6 +1314,72 @@ def ai_app_safety(root: Path) -> Result:
     return Result("ai_app_safety", NO_CUMPLE if bad else CUMPLE, "heuristic", bad[:200], checked)
 
 
+# ----------------------------------------------------------------------------- mobile_security
+_MOBILE_SENSITIVE_KEY_RE = re.compile(
+    r"(?:access_?token|refresh_?token|id_?token|auth_?token|jwt|session_?token|password|secret|credential|api_?key)",
+    re.IGNORECASE,
+)
+_MOBILE_INSECURE_STORAGE_RE = re.compile(
+    r"(?:AsyncStorage\.setItem|SharedPreferences[^\n]*\.putString|UserDefaults\.standard\.set)\s*\([^)]*"
+    + _MOBILE_SENSITIVE_KEY_RE.pattern,
+    re.IGNORECASE,
+)
+_MOBILE_PUBLIC_ENV_SECRET_RE = re.compile(
+    r"\bEXPO_PUBLIC_[A-Z0-9_]*(?:SECRET|PRIVATE_KEY|PASSWORD|API_KEY|CLIENT_SECRET|ACCESS_TOKEN)\b"
+)
+_MOBILE_INDICATOR_FILES = ("AndroidManifest.xml", "Info.plist", "app.config.ts", "app.config.js", "eas.json")
+
+
+def _has_mobile_project(root: Path) -> bool:
+    for marker in _MOBILE_INDICATOR_FILES:
+        for f in root.rglob(marker):
+            rel = str(f.relative_to(root)).replace("\\", "/")
+            if not any(part in rel.split("/") for part in ("node_modules", ".git", "build", "dist", ".expo")):
+                return True
+    pkg = root / "package.json"
+    if pkg.is_file():
+        txt = pkg.read_text(encoding="utf-8", errors="ignore")
+        if re.search(r'"(?:react-native|expo|@capacitor/core|@ionic/angular|@ionic/react)"', txt):
+            return True
+    pubspec = root / "pubspec.yaml"
+    if pubspec.is_file() and "flutter" in pubspec.read_text(encoding="utf-8", errors="ignore").lower():
+        return True
+    return False
+
+
+def mobile_security(root: Path) -> Result:
+    """HEURISTIC: OWASP MASVS static checks for mobile projects (storage, EXPO_PUBLIC secrets, cleartext, backup)."""
+    if not _has_mobile_project(root):
+        return Result("mobile_security", NO_EVALUADO, "heuristic", ["sin archivos de aplicación móvil Android/iOS en el repositorio"], 0)
+
+    checked, bad = 0, []
+    for f in _files(root, (".ts", ".tsx", ".js", ".jsx", ".kt", ".java", ".swift", ".dart", ".xml", ".plist")):
+        rel = str(f.relative_to(root)).replace("\\", "/")
+        if _is_test(rel) or rel.startswith("verifiers/") or f.name.endswith((".min.js", ".d.ts")):
+            continue
+        checked += 1
+        text = f.read_text(encoding="utf-8", errors="replace")
+        if _MOBILE_INSECURE_STORAGE_RE.search(text):
+            bad.append(f"{rel}: token/secreto guardado en AsyncStorage/SharedPreferences/UserDefaults (MOBILE-INSECURE-TOKEN-STORAGE)")
+        for idx, line in enumerate(text.splitlines(), 1):
+            stripped = line.strip()
+            if stripped.startswith(("#", "//", "*")):
+                continue
+            if _MOBILE_PUBLIC_ENV_SECRET_RE.search(stripped):
+                bad.append(f"{rel}:{idx}: secreto/credencial expuesto en variable EXPO_PUBLIC_* (MOBILE-PUBLIC-ENV-SECRET)")
+        if f.name == "AndroidManifest.xml":
+            if re.search(r'android:usesCleartextTraffic\s*=\s*"true"', text):
+                bad.append(f"{rel}: android:usesCleartextTraffic=\"true\" detectado (MOBILE-CLEARTEXT-TRAFFIC)")
+            if re.search(r'android:allowBackup\s*=\s*"true"', text):
+                bad.append(f"{rel}: android:allowBackup=\"true\" detectado (MOBILE-ANDROID-BACKUP-ENABLED)")
+        if f.name == "Info.plist" and re.search(r"<key>\s*NSAllowsArbitraryLoads\s*</key>\s*<true\s*/>", text):
+            bad.append(f"{rel}: NSAllowsArbitraryLoads=true en Info.plist (MOBILE-CLEARTEXT-TRAFFIC)")
+
+    if checked == 0:
+        return Result("mobile_security", NO_EVALUADO, "heuristic", ["proyecto móvil sin archivos fuente inspeccionables"], 0)
+    return Result("mobile_security", NO_CUMPLE if bad else CUMPLE, "heuristic", bad[:200], checked)
+
+
 REGISTRY: Dict[str, Callable[..., Result]] = {"data_dictionary": data_dictionary, "pii_classified": pii_classified,
                                               "pk_uuid": pk_uuid, "compose_volumes": compose_volumes, "audit_triggers": audit_triggers,
                                               "on_conflict_unique": on_conflict_unique,
@@ -1326,4 +1392,5 @@ REGISTRY: Dict[str, Callable[..., Result]] = {"data_dictionary": data_dictionary
                                               "observability_min": observability_min,
                                               "observability_production": observability_production,
                                               "session_policy": session_policy,
-                                              "ai_app_safety": ai_app_safety}
+                                              "ai_app_safety": ai_app_safety,
+                                              "mobile_security": mobile_security}

@@ -288,6 +288,13 @@ VERIFIER_META: Dict[str, Dict[str, str]] = {
         "title": "Código cliente de IA/LLM sin límites de seguridad o con secreto en frontend",
         "remediation": "Mueve llaves LLM al backend, valida salidas por esquema y fija `timeout` + `max_tokens` (ver `skills/seguridad-apps-ia`).",
     },
+    "mobile_security": {
+        "pillar": "seguridad",
+        "standard": "OWASP MASVS v2.1 / `rules/mobile/rules.md`",
+        "severity": "ALTA",
+        "title": "Brecha de seguridad móvil (almacenamiento inseguro, secreto en EXPO_PUBLIC o tráfico claro)",
+        "remediation": "Usa `expo-secure-store` (Keystore/Keychain), retira secretos de `EXPO_PUBLIC_*` y exige HTTPS + `allowBackup=\"false\"`.",
+    },
     "endpoints_auth": {
         "pillar": "seguridad",
         "standard": "OWASP A01 / ISO 27001 A.8.3",
@@ -1146,6 +1153,13 @@ def evaluate_methodology_standards(
     controls.append(control(
         "AI_APP_SAFETY", "Seguridad en aplicaciones con IA/LLM (llaves en backend, límites timeout/max_tokens, salidas seguras)",
         ai_st, f"ai_app_safety={ai_st}; revisados={ai_sec.get('checked', 0)}"))
+
+    # 5d. Seguridad en aplicaciones móviles (OWASP MASVS v2.1)
+    mob_sec = verifier_map.get("mobile_security", {})
+    mob_st = mob_sec.get("status", "NO_EVALUADO")
+    controls.append(control(
+        "MOBILE_SECURITY", "Seguridad móvil OWASP MASVS v2.1 (Keystore/Keychain, sin secretos EXPO_PUBLIC, HTTPS y allowBackup)",
+        mob_st, f"mobile_security={mob_st}; revisados={mob_sec.get('checked', 0)}"))
 
     # 6. Instalación de reglas: instrucciones del agente y reglas por stack
     has_agents_md = (root / "AGENTS.md").is_file() or (root / ".agents" / "AGENTS.md").is_file()

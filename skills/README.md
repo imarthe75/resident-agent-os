@@ -9,6 +9,7 @@ Las versiones que aparecen en los ejemplos son de referencia: en un proyecto nue
 | Backend Spring Boot | `backend-base-spring`, `modulo-crud-estandar`, `backend-modulo-crud`, `backend-endpoint-paginado`, `backend-soporte-api`, `backend-persistencia-jpa`, `backend-seguridad`, `backend-integridad-negocio`, `backend-pruebas-unitarias`, `secure-forensic-audit`, `backend-proyecto-gradle`, `backend-fastapi`, `java-springboot`, `bdd-spec-driven-development` |
 | Base de datos | `database-liquibase-postgresql`, `postgres-audit` |
 | Frontend Angular + PrimeNG | `theming-tokens`, `primeng21-expert`, `frontend-auth-oidc`, `frontend-heuristicas-usabilidad`, `generacion-componentes-ts`, `generacion-componentes-html`, `generacion-servicios`, `generacion-dtos`, `generacion-estilos`, `generacion-documentacion`, `generacion-pruebas-servicios`, `bdd-frontend-playwright`, `secure-forensic-audit-ui`, `frontend-reordenacion-arquitectonica` |
+| Móvil (Android / iOS) | `mobile-react-native-expo` |
 
 ## Cómo escribir o actualizar una skill
 Formato del estándar Agent Skills (agentskills.io); lo leen igual Claude Code y Gemini CLI. Lo comprueba una prueba automática
