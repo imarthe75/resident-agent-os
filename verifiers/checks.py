@@ -953,6 +953,28 @@ def observability_min(root: Path) -> Result:
     return Result("observability_min", NO_CUMPLE if bad else CUMPLE, "static", bad, len(found))
 
 
+def _validate_slo_thresholds(root: Path) -> List[str]:
+    tp = root / ".agent" / "thresholds.json"
+    if not tp.is_file():
+        return []
+    try:
+        data = json.loads(tp.read_text(encoding="utf-8", errors="replace"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return [f".agent/thresholds.json: JSON inválido ({exc})"]
+    if not isinstance(data, dict) or "slo" not in data:
+        return []
+    slo = data.get("slo")
+    if not isinstance(slo, dict):
+        return [".agent/thresholds.json: el bloque `slo` debe ser un objeto JSON"]
+    avail = slo.get("availability_target")
+    lat = slo.get("latency_p95_ms")
+    avail_ok = isinstance(avail, (int, float)) and not isinstance(avail, bool) and avail > 0
+    lat_ok = isinstance(lat, (int, float)) and not isinstance(lat, bool) and lat > 0
+    if not (avail_ok or lat_ok):
+        return [".agent/thresholds.json: el bloque `slo` debe definir `availability_target` o `latency_p95_ms` numéricos > 0"]
+    return []
+
+
 def observability_production(root: Path) -> Result:
     """STATIC: production observability checks from rules/common/observability.md §1, §3, §9:
     separated readiness probe, structured JSON logs, explicit 503 on down dependencies, and written alert thresholds."""
@@ -972,6 +994,7 @@ def observability_production(root: Path) -> Result:
         return Result("observability_production", NO_EVALUADO, "static", ["no se encontró un backend evaluable"], 0)
     if not has_thresholds:
         bad.append("sin archivo de umbrales escritos (.agent/thresholds.json o equivalente; rules/common/observability.md §9)")
+    bad.extend(_validate_slo_thresholds(root))
     return Result("observability_production", NO_CUMPLE if bad else CUMPLE, "static", bad, len(found))
 
 
@@ -1461,4 +1484,174 @@ REGISTRY: Dict[str, Callable[..., Result]] = {"data_dictionary": data_dictionary
                                               "observability_production": observability_production,
                                               "session_policy": session_policy,
                                               "ai_app_safety": ai_app_safety,
-                                              "mobile_security": mobile_security}
+                                              "mobile_security": mobile_security,
+                                              "sql_zero_downtime": lambda root: sql_zero_downtime(root),
+                                              "dr_readiness": lambda root: dr_readiness(root)}
+
+
+# ----------------------------------------------------------------------------- sql_zero_downtime & dr_readiness
+_SQL_CREATE_INDEX_RE = re.compile(
+    r"\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+(?!CONCURRENTLY\b)(?:IF\s+NOT\s+EXISTS\s+)?"
+    r"(?:\"[\w]+\"|[\w]+)?\s*ON\s+(?!ONLY\b)(?P<table>(?:\"[\w]+\"\.|[\w]+\.)?(?:\"[\w]+\"|[\w]+))",
+    re.IGNORECASE,
+)
+_SQL_ALTER_LOCKING_RE = re.compile(
+    r"\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(?P<table>(?:\"[\w]+\"\.|[\w]+\.)?(?:\"[\w]+\"|[\w]+))\s+"
+    r"(?P<action>ADD\s+COLUMN|ADD\s+CONSTRAINT|ALTER\s+COLUMN|DROP\s+COLUMN|RENAME\b|VALIDATE\s+CONSTRAINT)\b(?P<tail>[^;]*)",
+    re.IGNORECASE | re.DOTALL,
+)
+_SQL_ADD_CHECK_FK_RE = re.compile(
+    r"\bADD\s+(?:CONSTRAINT\s+(?:\"[\w]+\"|[\w]+)\s+)?(?:CHECK|FOREIGN\s+KEY)\b",
+    re.IGNORECASE,
+)
+
+
+def _strip_sql_comments_and_plpgsql_exec(sql: str) -> str:
+    cleaned = _strip_sql_comments(sql)
+    return re.sub(r"EXECUTE\s+format\s*\([^;]*\)", " ", cleaned, flags=re.IGNORECASE | re.DOTALL)
+
+
+def sql_zero_downtime(root: Path) -> Result:
+    """STATIC: PostgreSQL zero-downtime DDL checks on .sql migrations modifying pre-existing tables."""
+    checked, bad = 0, []
+    for f in _files(root, (".sql",)):
+        rel = str(f.relative_to(root)).replace("\\", "/")
+        if _is_test(rel) or rel.startswith("verifiers/") or rel == "sql/auditoria_estandar_completo.sql":
+            continue
+        raw = f.read_text(encoding="utf-8", errors="replace")
+        sql = _strip_sql_comments_and_plpgsql_exec(raw)
+        created_tables = {_short(m.group("name")) for m in _CREATE_TABLE.finditer(sql)}
+        has_lock_timeout = bool(re.search(r"\bSET\s+(?:LOCAL\s+)?lock_timeout\s*=", sql, re.IGNORECASE))
+        file_has_external_ddl = False
+
+        for m in _SQL_CREATE_INDEX_RE.finditer(sql):
+            tbl_raw = m.group("table").replace('"', "")
+            if re.match(r"(?i)^auditoria(?:_control)?\.", tbl_raw):
+                continue
+            if _short(tbl_raw) in created_tables:
+                continue
+            file_has_external_ddl = True
+            line = sql[:m.start()].count("\n") + 1
+            bad.append(f"{rel}:{line}: CREATE INDEX sin CONCURRENTLY sobre tabla existente `{tbl_raw}` (SQL-INDEX-NOT-CONCURRENT)")
+
+        missing_lt_reported = False
+        for m in _SQL_ALTER_LOCKING_RE.finditer(sql):
+            tbl_raw = m.group("table").replace('"', "")
+            if re.match(r"(?i)^auditoria(?:_control)?\.", tbl_raw):
+                continue
+            if _short(tbl_raw) in created_tables:
+                continue
+            file_has_external_ddl = True
+            line = sql[:m.start()].count("\n") + 1
+            if not has_lock_timeout and not missing_lt_reported:
+                bad.append(f"{rel}:{line}: ALTER TABLE sobre `{tbl_raw}` sin `SET lock_timeout` en el archivo (SQL-DDL-WITHOUT-LOCK-TIMEOUT)")
+                missing_lt_reported = True
+            tail = m.group("action") + " " + m.group("tail")
+            if _SQL_ADD_CHECK_FK_RE.search(tail) and not re.search(r"\bNOT\s+VALID\b", tail, re.IGNORECASE):
+                bad.append(f"{rel}:{line}: ADD CONSTRAINT CHECK/FK sobre `{tbl_raw}` sin `NOT VALID` (SQL-CONSTRAINT-WITHOUT-NOT-VALID)")
+
+        if file_has_external_ddl:
+            checked += 1
+
+    if checked == 0:
+        return Result("sql_zero_downtime", NO_EVALUADO, "static", ["sin DDL de migración sobre tablas preexistentes en archivos .sql"], 0)
+    return Result("sql_zero_downtime", NO_CUMPLE if bad else CUMPLE, "static", bad[:200], checked)
+
+
+def _check_dr_policy_file(p: Path, bad: List[str]) -> int:
+    try:
+        data = json.loads(p.read_text(encoding="utf-8", errors="replace"))
+    except (OSError, json.JSONDecodeError) as exc:
+        bad.append(f".agent/dr-policy.json: JSON inválido ({exc})")
+        return 1
+    if not isinstance(data, dict):
+        bad.append(".agent/dr-policy.json: debe ser un objeto JSON")
+        return 1
+    rto = data.get("rto_minutes")
+    rpo = data.get("rpo_minutes")
+    if not isinstance(rto, (int, float)) or isinstance(rto, bool) or rto <= 0:
+        bad.append(".agent/dr-policy.json: falta `rto_minutes` numérico > 0")
+    if not isinstance(rpo, (int, float)) or isinstance(rpo, bool) or rpo < 0:
+        bad.append(".agent/dr-policy.json: falta `rpo_minutes` numérico >= 0")
+    if not str(data.get("backup_strategy") or "").strip():
+        bad.append(".agent/dr-policy.json: falta `backup_strategy`")
+    if not str(data.get("restore_command") or "").strip():
+        bad.append(".agent/dr-policy.json: falta `restore_command` verificable")
+    return 1
+
+
+def _check_compose_dr(f: Path, rel: str, bad: List[str]) -> int:
+    import yaml
+    try:
+        data = yaml.safe_load(f.read_text(encoding="utf-8", errors="replace"))
+    except (OSError, yaml.YAMLError) as exc:
+        bad.append(f"{rel}: YAML inválido ({exc})")
+        return 1
+    if not isinstance(data, dict) or not isinstance(data.get("services"), dict):
+        return 0
+    checked_svc = 0
+    skip_profiles = {"test", "tools", "dev", "screenshots", "mobile-mast"}
+    for name, svc in data["services"].items():
+        if not isinstance(svc, dict):
+            continue
+        if not (svc.get("image") or svc.get("build")):
+            continue
+        profiles = {str(p).lower() for p in (svc.get("profiles") or [])}
+        if profiles & skip_profiles:
+            continue
+        entry = svc.get("entrypoint")
+        if entry == ["true"] or entry == "true" or svc.get("restart") == "no":
+            continue
+        checked_svc += 1
+        if not svc.get("healthcheck"):
+            bad.append(f"{rel}: servicio `{name}` sin `healthcheck`")
+        if not svc.get("restart"):
+            bad.append(f"{rel}: servicio `{name}` sin política `restart`")
+    return checked_svc
+
+
+def _check_k8s_dr(f: Path, rel: str, bad: List[str]) -> int:
+    import yaml
+    raw = f.read_text(encoding="utf-8", errors="replace")
+    if "kind:" not in raw or ("Deployment" not in raw and "StatefulSet" not in raw):
+        return 0
+    checked_k8s = 0
+    try:
+        docs = list(yaml.safe_load_all(raw))
+    except yaml.YAMLError as exc:
+        bad.append(f"{rel}: YAML K8s inválido ({exc})")
+        return 1
+    for doc in docs:
+        if not isinstance(doc, dict) or doc.get("kind") not in ("Deployment", "StatefulSet"):
+            continue
+        checked_k8s += 1
+        spec = (doc.get("spec") or {}).get("template", {}).get("spec", {}) or {}
+        containers = spec.get("containers") or []
+        if not containers:
+            continue
+        if not any(isinstance(c, dict) and c.get("readinessProbe") for c in containers):
+            bad.append(f"{rel}: {doc.get('kind')} sin `readinessProbe`")
+        if not any(isinstance(c, dict) and c.get("livenessProbe") for c in containers):
+            bad.append(f"{rel}: {doc.get('kind')} sin `livenessProbe`")
+        if not any(isinstance(c, dict) and isinstance(c.get("resources"), dict) and c["resources"].get("limits") for c in containers):
+            bad.append(f"{rel}: {doc.get('kind')} sin `resources.limits`")
+    return checked_k8s
+
+
+def dr_readiness(root: Path) -> Result:
+    """STATIC: checks DR policy (.agent/dr-policy.json), Compose healthcheck/restart and K8s probes/limits."""
+    checked, bad = 0, []
+    dr_policy = root / ".agent" / "dr-policy.json"
+    if dr_policy.is_file():
+        checked += _check_dr_policy_file(dr_policy, bad)
+    for f in _files(root, (".yml", ".yaml")):
+        rel = str(f.relative_to(root)).replace("\\", "/")
+        if _is_test(rel) or rel.startswith(("templates/", ".github/", ".gitlab/")):
+            continue
+        if re.match(r"^(?:docker-)?compose.*\.ya?ml$", f.name):
+            checked += _check_compose_dr(f, rel, bad)
+        else:
+            checked += _check_k8s_dr(f, rel, bad)
+    if checked == 0:
+        return Result("dr_readiness", NO_EVALUADO, "static", ["sin .agent/dr-policy.json, docker-compose ni manifiestos K8s evaluables"], 0)
+    return Result("dr_readiness", NO_CUMPLE if bad else CUMPLE, "static", bad[:200], checked)

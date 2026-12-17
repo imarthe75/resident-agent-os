@@ -1,0 +1,46 @@
+groups:
+  - name: postgres_sre_symptom_slo
+    rules:
+      - alert: PostgresSLOHighErrorOrDown
+        expr: pg_up == 0
+        for: 1m
+        labels:
+          severity: critical
+          pillar: slo_availability
+        annotations:
+          summary: "Instancia PostgreSQL inaccesible ({{ $labels.instance }})"
+          description: "Sonda pg_up == 0 durante más de 1 minuto; riesgo directo sobre el presupuesto de error."
+          runbook_url: "skills/postgres-dbre-operations/references/runbook-incidente-pg.md"
+
+      - alert: PostgresXidWraparoundRisk
+        expr: max by (datname, instance) (pg_database_age_frozen_xid) > 1500000000
+        for: 10m
+        labels:
+          severity: critical
+          pillar: pg_reliability
+        annotations:
+          summary: "Edad crítica de XID en {{ $labels.datname }} ({{ $labels.instance }})"
+          description: "age(datfrozenxid) supera 1.5B transacciones; riesgo de parada preventiva por wraparound."
+          runbook_url: "skills/postgres-dbre-operations/references/runbook-incidente-pg.md"
+
+      - alert: PostgresInactiveReplicationSlotRetainingWal
+        expr: pg_replication_slots_active == 0 and pg_replication_slots_wal_status_bytes > 1073741824
+        for: 15m
+        labels:
+          severity: warning
+          pillar: pg_reliability
+        annotations:
+          summary: "Slot de replicación inactivo reteniendo > 1 GiB de WAL ({{ $labels.slot_name }})"
+          description: "Un consumidor inactivo está reteniendo segmentos WAL con riesgo de llenar pg_wal."
+          runbook_url: "skills/postgres-dbre-operations/references/runbook-incidente-pg.md"
+
+      - alert: PostgresWalArchiverFailing
+        expr: increase(pg_stat_archiver_failed_count[15m]) > 0
+        for: 5m
+        labels:
+          severity: critical
+          pillar: dr_rpo
+        annotations:
+          summary: "Fallo al archivar WAL en {{ $labels.instance }}"
+          description: "pg_stat_archiver registra errores recientes; PITR y el objetivo RPO están degradados."
+          runbook_url: "skills/postgres-dbre-operations/references/runbook-incidente-pg.md"

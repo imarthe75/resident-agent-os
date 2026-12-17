@@ -126,6 +126,11 @@ services:
         condition: service_healthy
       agent-db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     restart: unless-stopped
 
   # Sidecar opcional para capturas reproducibles de manuales (manuales-usuario/scripts/capturar.js).

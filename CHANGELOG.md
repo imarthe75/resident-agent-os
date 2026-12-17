@@ -2,6 +2,14 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.38 (2026-12-16)
+- **Confiabilidad DBRE / SRE (PostgreSQL, migraciones Zero-Downtime, DR y SLO):**
+  - `rules/postgres/rules.md` (§8): reglas de migraciones sin caída (`CREATE INDEX CONCURRENTLY`, `SET lock_timeout`, `ADD CONSTRAINT ... NOT VALID`, índices en FK, patrón *expand-contract*) y guardarraíles operativos (`statement_timeout`, XID wraparound, PITR/DR).
+  - `skills/postgres-dbre-operations/SKILL.md` + `references/runbook-incidente-pg.md`: guía operativa Senior DBRE y runbook de triage/recuperación PostgreSQL, indexada en `skills/README.md`.
+  - Plantillas: `templates/dr/dr-policy.json`, `templates/incident/blameless-rca.md` y `templates/observability/prometheus-slo-alerts.yml`.
+  - `verifiers/checks.py` + `scripts/micro_audit.py`: nuevos verificadores `sql_zero_downtime` y `dr_readiness` (más validación de bloque `slo` opcional en `observability_production`), registrados en `REGISTRY`, `VERIFIER_META` y `evaluate_methodology_standards`.
+  - `tests/test_dbre_and_dr.py`: cobertura unitaria completa de `sql_zero_downtime`, `dr_readiness` y bloque `slo`.
+
 ## 1.0.37 (2026-12-16)
 - **Soporte móvil multi-stack completo (Dart/Flutter, Kotlin/Jetpack Compose, Swift/SwiftUI, Capacitor y .NET MAUI):**
   - `rules/dart/rules.md`, `rules/kotlin/rules.md`, `rules/swift/rules.md` y ampliación de `rules/mobile/rules.md`.

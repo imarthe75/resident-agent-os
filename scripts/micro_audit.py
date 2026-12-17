@@ -295,6 +295,20 @@ VERIFIER_META: Dict[str, Dict[str, str]] = {
         "title": "Brecha de seguridad móvil (RN/Expo, Flutter, Kotlin, Swift, Capacitor, MAUI)",
         "remediation": "Usa Keystore/Keychain cifrado, retira secretos públicos de cliente, exige HTTPS/TLS válido, desactiva `allowBackup`/`debuggable` y bloquea `file://` en WebView.",
     },
+    "sql_zero_downtime": {
+        "pillar": "desarrollo",
+        "standard": "DBRE / `rules/postgres/rules.md` §8",
+        "severity": "MEDIA",
+        "title": "Migración SQL sobre tabla existente sin garantías Zero-Downtime",
+        "remediation": "Usa `CREATE INDEX CONCURRENTLY`, `SET lock_timeout` y `ADD CONSTRAINT ... NOT VALID` + `VALIDATE CONSTRAINT`.",
+    },
+    "dr_readiness": {
+        "pillar": "desarrollo",
+        "standard": "ISO 27001 A.8.13-A.8.14 / SRE-DBRE",
+        "severity": "MEDIA",
+        "title": "Falta política DR (RTO/RPO) o sondas/límites de resiliencia en Compose/Kubernetes",
+        "remediation": "Define `.agent/dr-policy.json` (RTO/RPO/restore), `healthcheck`/`restart` en Compose y `readinessProbe`/`livenessProbe`/`limits` en K8s.",
+    },
     "endpoints_auth": {
         "pillar": "seguridad",
         "standard": "OWASP A01 / ISO 27001 A.8.3",
@@ -1160,6 +1174,19 @@ def evaluate_methodology_standards(
     controls.append(control(
         "MOBILE_SECURITY", "Seguridad móvil OWASP MASVS v2.1 (RN/Expo, Flutter/Dart, Kotlin, Swift, Capacitor y MAUI)",
         mob_st, f"mobile_security={mob_st}; revisados={mob_sec.get('checked', 0)}"))
+
+    # 5e. Migraciones PostgreSQL sin caída y preparación ante desastres (DBRE / SRE)
+    zdt = verifier_map.get("sql_zero_downtime", {})
+    zdt_st = zdt.get("status", "NO_EVALUADO")
+    controls.append(control(
+        "SQL_ZERO_DOWNTIME", "Migraciones SQL sin caída sobre tablas existentes (CONCURRENTLY, lock_timeout, NOT VALID)",
+        zdt_st, f"sql_zero_downtime={zdt_st}; revisados={zdt.get('checked', 0)}"))
+
+    dr = verifier_map.get("dr_readiness", {})
+    dr_st = dr.get("status", "NO_EVALUADO")
+    controls.append(control(
+        "DR_READINESS", "Preparación de resiliencia y recuperación ante desastres (RTO/RPO, healthchecks y probes K8s)",
+        dr_st, f"dr_readiness={dr_st}; revisados={dr.get('checked', 0)}"))
 
     # 6. Instalación de reglas: instrucciones del agente y reglas por stack
     has_agents_md = (root / "AGENTS.md").is_file() or (root / ".agents" / "AGENTS.md").is_file()
