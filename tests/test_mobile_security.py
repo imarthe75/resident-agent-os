@@ -1,4 +1,4 @@
-"""Pruebas del verificador estático mobile_security (OWASP MASVS v2.1)."""
+"""Pruebas del verificador estático mobile_security multi-stack (OWASP MASVS v2.1)."""
 import tempfile
 import unittest
 from pathlib import Path
@@ -43,7 +43,7 @@ class MobileSecurityVerifierTest(unittest.TestCase):
             android_dir = root / "android" / "app" / "src" / "main"
             android_dir.mkdir(parents=True)
             (android_dir / "AndroidManifest.xml").write_text(
-                '<application android:allowBackup="true" android:usesCleartextTraffic="true" />',
+                '<application android:allowBackup="true" android:usesCleartextTraffic="true" android:debuggable="true" />',
                 encoding="utf-8",
             )
             res = mobile_security(root)
@@ -53,6 +53,120 @@ class MobileSecurityVerifierTest(unittest.TestCase):
             self.assertIn("MOBILE-PUBLIC-ENV-SECRET", joined)
             self.assertIn("MOBILE-CLEARTEXT-TRAFFIC", joined)
             self.assertIn("MOBILE-ANDROID-BACKUP-ENABLED", joined)
+            self.assertIn("MOBILE-ANDROID-DEBUGGABLE", joined)
+
+    def test_flutter_dart_vulnerable_and_clean(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pubspec.yaml").write_text("name: app_movil\ndependencies:\n  flutter:\n    sdk: flutter\n", encoding="utf-8")
+            lib = root / "lib"
+            lib.mkdir()
+            (lib / "bad.dart").write_text(
+                "const secret = String.fromEnvironment('API_KEY');\n"
+                "await prefs.setString('access_token', token);\n"
+                "client.badCertificateCallback = (cert, host, port) => true;\n"
+                "controller.allowUniversalAccessFromFileURLs = true;\n",
+                encoding="utf-8",
+            )
+            res = mobile_security(root)
+            self.assertEqual(res.status, NO_CUMPLE)
+            joined = "\n".join(res.detail)
+            self.assertIn("MOBILE-INSECURE-TOKEN-STORAGE", joined)
+            self.assertIn("MOBILE-PUBLIC-ENV-SECRET", joined)
+            self.assertIn("MOBILE-TLS-CERT-BYPASS", joined)
+            self.assertIn("MOBILE-WEBVIEW-JS-INJECTION", joined)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pubspec.yaml").write_text("name: app_movil\ndependencies:\n  flutter:\n    sdk: flutter\n", encoding="utf-8")
+            lib = root / "lib"
+            lib.mkdir()
+            (lib / "good.dart").write_text(
+                "const baseUrl = String.fromEnvironment('API_BASE_URL');\n"
+                "await secureStorage.write(key: 'access_token', value: token);\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(mobile_security(root).status, CUMPLE)
+
+    def test_android_kotlin_gradle_and_network_security_config(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            app = root / "app"
+            app.mkdir()
+            (app / "build.gradle.kts").write_text(
+                'plugins { id("com.android.application") }\n'
+                'android { defaultConfig { buildConfigField("String", "PAYMENT_SECRET", "\\"hard\\"") } }\n',
+                encoding="utf-8",
+            )
+            src = app / "src" / "main" / "java" / "mx" / "app"
+            src.mkdir(parents=True)
+            (src / "Net.kt").write_text(
+                'prefs.edit().putString("refresh_token", token).apply()\n'
+                "val hv = ALLOW_ALL_HOSTNAME_VERIFIER\n"
+                "webView.settings.setAllowUniversalAccessFromFileURLs(true)\n",
+                encoding="utf-8",
+            )
+            xml = app / "src" / "main" / "res" / "xml"
+            xml.mkdir(parents=True)
+            (xml / "network_security_config.xml").write_text(
+                '<network-security-config><base-config cleartextTrafficPermitted="true" /></network-security-config>',
+                encoding="utf-8",
+            )
+            res = mobile_security(root)
+            self.assertEqual(res.status, NO_CUMPLE)
+            joined = "\n".join(res.detail)
+            self.assertIn("MOBILE-INSECURE-TOKEN-STORAGE", joined)
+            self.assertIn("MOBILE-PUBLIC-ENV-SECRET", joined)
+            self.assertIn("MOBILE-TLS-CERT-BYPASS", joined)
+            self.assertIn("MOBILE-WEBVIEW-JS-INJECTION", joined)
+            self.assertIn("MOBILE-CLEARTEXT-TRAFFIC", joined)
+
+        # debug-overrides alone must remain CUMPLE
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            app = root / "app"
+            (app / "src" / "main" / "res" / "xml").mkdir(parents=True)
+            (app / "build.gradle.kts").write_text('plugins { id("com.android.application") }\n', encoding="utf-8")
+            (app / "src" / "main" / "res" / "xml" / "network_security_config.xml").write_text(
+                '<network-security-config><base-config cleartextTrafficPermitted="false" />'
+                '<debug-overrides><trust-anchors><certificates src="user" /></trust-anchors></debug-overrides>'
+                "</network-security-config>",
+                encoding="utf-8",
+            )
+            self.assertEqual(mobile_security(root).status, CUMPLE)
+
+    def test_ios_swift_and_dotnet_maui(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "Package.swift").write_text("// swift-tools-version:5.9\n", encoding="utf-8")
+            src = root / "Sources"
+            src.mkdir()
+            (src / "Auth.swift").write_text(
+                'UserDefaults.standard.set(tok, forKey: "jwt")\n'
+                "let eval = DisabledTrustEvaluator()\n",
+                encoding="utf-8",
+            )
+            (root / "Info.plist").write_text("<dict><key>NSAllowsArbitraryLoads</key><true/></dict>", encoding="utf-8")
+            res = mobile_security(root)
+            self.assertEqual(res.status, NO_CUMPLE)
+            joined = "\n".join(res.detail)
+            self.assertIn("MOBILE-INSECURE-TOKEN-STORAGE", joined)
+            self.assertIn("MOBILE-TLS-CERT-BYPASS", joined)
+            self.assertIn("MOBILE-CLEARTEXT-TRAFFIC", joined)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "MobileApp.csproj").write_text("<Project><PropertyGroup><UseMaui>true</UseMaui></PropertyGroup></Project>", encoding="utf-8")
+            (root / "AuthService.cs").write_text(
+                'Preferences.Default.Set("access_token", token);\n'
+                "handler.ServerCertificateCustomValidationCallback = (m, c, ch, err) => true;\n",
+                encoding="utf-8",
+            )
+            res = mobile_security(root)
+            self.assertEqual(res.status, NO_CUMPLE)
+            joined = "\n".join(res.detail)
+            self.assertIn("MOBILE-INSECURE-TOKEN-STORAGE", joined)
+            self.assertIn("MOBILE-TLS-CERT-BYPASS", joined)
 
 
 if __name__ == "__main__":

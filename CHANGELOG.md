@@ -2,6 +2,13 @@
 
 Bitácora de cambios por versión (el README describe el estado vigente).
 
+## 1.0.37 (2026-12-16)
+- **Soporte móvil multi-stack completo (Dart/Flutter, Kotlin/Jetpack Compose, Swift/SwiftUI, Capacitor y .NET MAUI):**
+  - `rules/dart/rules.md`, `rules/kotlin/rules.md`, `rules/swift/rules.md` y ampliación de `rules/mobile/rules.md`.
+  - Skills nuevas `skills/mobile-flutter-dart/SKILL.md`, `skills/mobile-android-kotlin/SKILL.md`, `skills/mobile-ios-swift/SKILL.md` e indexación en `skills/README.md`, más ampliación de `skills/mobile-react-native-expo/SKILL.md`.
+  - `verifiers/checks.py` + `scripts/micro_audit.py`: ampliación de `mobile_security` para detectar proyectos Gradle/Xcode/SwiftPM/Podfile/.NET MAUI y las 7 reglas OWASP MASVS (`MOBILE-INSECURE-TOKEN-STORAGE`, `MOBILE-PUBLIC-ENV-SECRET`, `MOBILE-CLEARTEXT-TRAFFIC`, `MOBILE-ANDROID-BACKUP-ENABLED`, `MOBILE-ANDROID-DEBUGGABLE`, `MOBILE-TLS-CERT-BYPASS`, `MOBILE-WEBVIEW-JS-INJECTION`).
+  - `tests/test_mobile_security.py`: casos positivos y negativos para Flutter/Dart, Android Kotlin/Gradle, iOS Swift y .NET MAUI.
+
 ## 1.0.36 (2026-12-16)
 - **Estándar de desarrollo móvil multiplataforma (Android / iOS, OWASP MASVS v2.1):**
   - `rules/mobile/rules.md`: reglas de almacenamiento seguro (Keystore/Keychain vs `AsyncStorage`/`SharedPreferences`), secretos en `EXPO_PUBLIC_*`, transporte HTTPS, OIDC PKCE sin WebView, accesibilidad WCAG 2.2 / HIG / Material 3 y pirámide de pruebas (Vitest + Maestro E2E).

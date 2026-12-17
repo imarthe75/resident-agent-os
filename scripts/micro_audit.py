@@ -292,8 +292,8 @@ VERIFIER_META: Dict[str, Dict[str, str]] = {
         "pillar": "seguridad",
         "standard": "OWASP MASVS v2.1 / `rules/mobile/rules.md`",
         "severity": "ALTA",
-        "title": "Brecha de seguridad móvil (almacenamiento inseguro, secreto en EXPO_PUBLIC o tráfico claro)",
-        "remediation": "Usa `expo-secure-store` (Keystore/Keychain), retira secretos de `EXPO_PUBLIC_*` y exige HTTPS + `allowBackup=\"false\"`.",
+        "title": "Brecha de seguridad móvil (RN/Expo, Flutter, Kotlin, Swift, Capacitor, MAUI)",
+        "remediation": "Usa Keystore/Keychain cifrado, retira secretos públicos de cliente, exige HTTPS/TLS válido, desactiva `allowBackup`/`debuggable` y bloquea `file://` en WebView.",
     },
     "endpoints_auth": {
         "pillar": "seguridad",
@@ -1158,7 +1158,7 @@ def evaluate_methodology_standards(
     mob_sec = verifier_map.get("mobile_security", {})
     mob_st = mob_sec.get("status", "NO_EVALUADO")
     controls.append(control(
-        "MOBILE_SECURITY", "Seguridad móvil OWASP MASVS v2.1 (Keystore/Keychain, sin secretos EXPO_PUBLIC, HTTPS y allowBackup)",
+        "MOBILE_SECURITY", "Seguridad móvil OWASP MASVS v2.1 (RN/Expo, Flutter/Dart, Kotlin, Swift, Capacitor y MAUI)",
         mob_st, f"mobile_security={mob_st}; revisados={mob_sec.get('checked', 0)}"))
 
     # 6. Instalación de reglas: instrucciones del agente y reglas por stack

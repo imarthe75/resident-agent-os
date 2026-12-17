@@ -1320,14 +1320,56 @@ _MOBILE_SENSITIVE_KEY_RE = re.compile(
     re.IGNORECASE,
 )
 _MOBILE_INSECURE_STORAGE_RE = re.compile(
-    r"(?:AsyncStorage\.setItem|SharedPreferences[^\n]*\.putString|UserDefaults\.standard\.set)\s*\([^)]*"
+    r"(?:"
+    r"AsyncStorage\.setItem"
+    r"|(?:SharedPreferences|prefs|preferences)[^\n]*\.putString"
+    r"|(?:SharedPreferences|prefs|sharedPreferences|preferences)[^\n]*\.setString(?:List)?"
+    r"|GetStorage\([^)]*\)\.write"
+    r"|UserDefaults(?:\.standard|\([^)]*\))\.set"
+    r"|@AppStorage"
+    r"|(?:Preferences|Storage)\.set\s*\(\s*\{[^}]*?\bkey\s*:\s*['\"][^'\"]*"
+    r"|Preferences(?:\.Default)?\.Set"
+    r")\s*(?:\(\s*)?[^;)\n]*"
     + _MOBILE_SENSITIVE_KEY_RE.pattern,
-    re.IGNORECASE,
+    re.IGNORECASE | re.DOTALL,
 )
 _MOBILE_PUBLIC_ENV_SECRET_RE = re.compile(
+    r"(?:"
     r"\bEXPO_PUBLIC_[A-Z0-9_]*(?:SECRET|PRIVATE_KEY|PASSWORD|API_KEY|CLIENT_SECRET|ACCESS_TOKEN)\b"
+    r"|String\.fromEnvironment\(\s*['\"][A-Z0-9_]*(?:SECRET|PRIVATE_KEY|PASSWORD|API_KEY|CLIENT_SECRET|ACCESS_TOKEN)['\"]"
+    r"|--dart-define\s*=?\s*[A-Z0-9_]*(?:SECRET|PRIVATE_KEY|PASSWORD|API_KEY|CLIENT_SECRET|ACCESS_TOKEN)\b"
+    r"|buildConfigField\s*\(?\s*['\"]String['\"]\s*,\s*['\"][A-Z0-9_]*(?:SECRET|PRIVATE_KEY|PASSWORD|API_KEY|CLIENT_SECRET|ACCESS_TOKEN)['\"]"
+    r")"
 )
-_MOBILE_INDICATOR_FILES = ("AndroidManifest.xml", "Info.plist", "app.config.ts", "app.config.js", "eas.json")
+_MOBILE_TLS_BYPASS_RE = re.compile(
+    r"(?:"
+    r"badCertificateCallback\s*=\s*\([^)]*\)\s*(?:=>\s*true|\{\s*return\s+true\s*;?\s*\})"
+    r"|\b(?:TrustAllCerts|ALLOW_ALL_HOSTNAME_VERIFIER|DisabledTrustEvaluator)\b"
+    r"|HostnameVerifier\s*\{[^}]*return\s+true"
+    r"|override\s+fun\s+verify\s*\([^)]*\)\s*(?:=\s*true|\{[^}]*return\s+true)"
+    r"|allowsInvalidSSLCertificates\s*=\s*true"
+    r"|ServerCertificateCustomValidationCallback\s*=\s*\([^)]*\)\s*=>\s*true"
+    r")",
+    re.DOTALL,
+)
+_MOBILE_WEBVIEW_INJECTION_RE = re.compile(
+    r"(?:allowUniversalAccessFromFileURLs\s*(?:=|:|\{)\s*true"
+    r"|allowFileAccessFromFileURLs\s*(?:=|:|\{)\s*true"
+    r"|setAllow(?:Universal|File)AccessFromFileURLs\(\s*true\s*\))"
+)
+_MOBILE_INDICATOR_FILES = (
+    "AndroidManifest.xml",
+    "Info.plist",
+    "app.config.ts",
+    "app.config.js",
+    "eas.json",
+    "Podfile",
+    "Package.swift",
+)
+
+
+def _strip_comment_lines(text: str) -> str:
+    return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith(("#", "//", "*")))
 
 
 def _has_mobile_project(root: Path) -> bool:
@@ -1336,6 +1378,21 @@ def _has_mobile_project(root: Path) -> bool:
             rel = str(f.relative_to(root)).replace("\\", "/")
             if not any(part in rel.split("/") for part in ("node_modules", ".git", "build", "dist", ".expo")):
                 return True
+    for p in root.rglob("*.xcodeproj"):
+        rel = str(p.relative_to(root)).replace("\\", "/")
+        if p.is_dir() and not any(part in rel.split("/") for part in ("node_modules", ".git", "build", "dist")):
+            return True
+    for grad_name in ("build.gradle", "build.gradle.kts"):
+        for g in root.rglob(grad_name):
+            rel = str(g.relative_to(root)).replace("\\", "/")
+            if any(part in rel.split("/") for part in (".git", "build", ".gradle")):
+                continue
+            if "com.android.application" in g.read_text(encoding="utf-8", errors="ignore"):
+                return True
+    for csproj in root.rglob("*.csproj"):
+        rel = str(csproj.relative_to(root)).replace("\\", "/")
+        if not any(part in rel.split("/") for part in (".git", "bin", "obj")) and "UseMaui" in csproj.read_text(encoding="utf-8", errors="ignore"):
+            return True
     pkg = root / "package.json"
     if pkg.is_file():
         txt = pkg.read_text(encoding="utf-8", errors="ignore")
@@ -1348,31 +1405,42 @@ def _has_mobile_project(root: Path) -> bool:
 
 
 def mobile_security(root: Path) -> Result:
-    """HEURISTIC: OWASP MASVS static checks for mobile projects (storage, EXPO_PUBLIC secrets, cleartext, backup)."""
+    """HEURISTIC: OWASP MASVS static checks for RN/Expo, Flutter/Dart, Android Kotlin, iOS Swift, Capacitor and .NET MAUI."""
     if not _has_mobile_project(root):
         return Result("mobile_security", NO_EVALUADO, "heuristic", ["sin archivos de aplicación móvil Android/iOS en el repositorio"], 0)
 
     checked, bad = 0, []
-    for f in _files(root, (".ts", ".tsx", ".js", ".jsx", ".kt", ".java", ".swift", ".dart", ".xml", ".plist")):
+    for f in _files(root, (".ts", ".tsx", ".js", ".jsx", ".kt", ".kts", ".java", ".swift", ".dart", ".cs", ".xml", ".plist", ".gradle")):
         rel = str(f.relative_to(root)).replace("\\", "/")
         if _is_test(rel) or rel.startswith("verifiers/") or f.name.endswith((".min.js", ".d.ts")):
             continue
         checked += 1
         text = f.read_text(encoding="utf-8", errors="replace")
-        if _MOBILE_INSECURE_STORAGE_RE.search(text):
-            bad.append(f"{rel}: token/secreto guardado en AsyncStorage/SharedPreferences/UserDefaults (MOBILE-INSECURE-TOKEN-STORAGE)")
-        for idx, line in enumerate(text.splitlines(), 1):
-            stripped = line.strip()
-            if stripped.startswith(("#", "//", "*")):
-                continue
-            if _MOBILE_PUBLIC_ENV_SECRET_RE.search(stripped):
-                bad.append(f"{rel}:{idx}: secreto/credencial expuesto en variable EXPO_PUBLIC_* (MOBILE-PUBLIC-ENV-SECRET)")
+        code_text = _strip_comment_lines(text)
+        if f.suffix not in (".xml", ".plist"):
+            if _MOBILE_INSECURE_STORAGE_RE.search(code_text):
+                bad.append(f"{rel}: token/secreto guardado en almacenamiento sin cifrado por hardware (MOBILE-INSECURE-TOKEN-STORAGE)")
+            if _MOBILE_TLS_BYPASS_RE.search(code_text):
+                bad.append(f"{rel}: verificación de certificado TLS desactivada (MOBILE-TLS-CERT-BYPASS)")
+            if _MOBILE_WEBVIEW_INJECTION_RE.search(code_text):
+                bad.append(f"{rel}: WebView habilita acceso a archivos/URLs locales file:// (MOBILE-WEBVIEW-JS-INJECTION)")
+            for idx, line in enumerate(text.splitlines(), 1):
+                stripped = line.strip()
+                if stripped.startswith(("#", "//", "*")):
+                    continue
+                if _MOBILE_PUBLIC_ENV_SECRET_RE.search(stripped):
+                    bad.append(f"{rel}:{idx}: secreto/credencial expuesto en constante o build pública móvil (MOBILE-PUBLIC-ENV-SECRET)")
         if f.name == "AndroidManifest.xml":
             if re.search(r'android:usesCleartextTraffic\s*=\s*"true"', text):
                 bad.append(f"{rel}: android:usesCleartextTraffic=\"true\" detectado (MOBILE-CLEARTEXT-TRAFFIC)")
             if re.search(r'android:allowBackup\s*=\s*"true"', text):
                 bad.append(f"{rel}: android:allowBackup=\"true\" detectado (MOBILE-ANDROID-BACKUP-ENABLED)")
-        if f.name == "Info.plist" and re.search(r"<key>\s*NSAllowsArbitraryLoads\s*</key>\s*<true\s*/>", text):
+            if re.search(r'android:debuggable\s*=\s*"true"', text):
+                bad.append(f"{rel}: android:debuggable=\"true\" detectado (MOBILE-ANDROID-DEBUGGABLE)")
+        elif f.name == "network_security_config.xml":
+            if re.search(r'<base-config[^>]*cleartextTrafficPermitted\s*=\s*"true"', text):
+                bad.append(f"{rel}: <base-config cleartextTrafficPermitted=\"true\"> habilita tráfico claro fuera de debug-overrides (MOBILE-CLEARTEXT-TRAFFIC)")
+        elif f.name == "Info.plist" and re.search(r"<key>\s*NSAllowsArbitraryLoads\s*</key>\s*<true\s*/>", text):
             bad.append(f"{rel}: NSAllowsArbitraryLoads=true en Info.plist (MOBILE-CLEARTEXT-TRAFFIC)")
 
     if checked == 0:

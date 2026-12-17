@@ -28,3 +28,6 @@ Estándar operativo para aplicaciones Android e iOS bajo la metodología del equ
 | `MOBILE-PUBLIC-ENV-SECRET` | Secretos empaquetados en `EXPO_PUBLIC_*` expuestos en el `.apk`/`.ipa` | Mover secretos y llaves de API/LLM al backend |
 | `MOBILE-CLEARTEXT-TRAFFIC` | `usesCleartextTraffic="true"` o `NSAllowsArbitraryLoads` en release | Exigir HTTPS/TLS en `AndroidManifest.xml` e `Info.plist` |
 | `MOBILE-ANDROID-BACKUP-ENABLED` | Respaldo automático habilitado exponiendo datos locales | Establecer `android:allowBackup="false"` en producción |
+| `MOBILE-ANDROID-DEBUGGABLE` | `android:debuggable="true"` en el manifiesto principal | Mantener `android:debuggable="false"` u omitirlo |
+| `MOBILE-TLS-CERT-BYPASS` | Deshabilitación de verificación TLS en capas nativas/WebView | Conservar validación de certificados TLS estándar |
+| `MOBILE-WEBVIEW-JS-INJECTION` | WebView con acceso universal `file://` o usado para login OIDC | Usar `expo-auth-session` (navegador del sistema) y bloquear `file://` |
